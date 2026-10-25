@@ -1,0 +1,1 @@
+"""Multicom Kjøpsveileder Multiagent Package."""
