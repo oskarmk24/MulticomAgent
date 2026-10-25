@@ -18,7 +18,6 @@ from multicom_agent.tools.compatibility import get_product_info
 
 st.set_page_config(
     page_title="Multicom Kjøpsveileder",
-    page_icon="💻",
     layout="wide",
 )
 
@@ -31,7 +30,7 @@ if "messages" not in st.session_state:
         {
             "role": "assistant",
             "content": (
-                "Hei! 👋 Jeg er Multicoms digitale kjøpsveileder.\n\n"
+                "Hei! Jeg er Multicoms digitale kjøpsveileder.\n\n"
                 "Jeg hjelper deg med å finne riktige komponenter til PC-en din og sjekker "
                 "at delene passer 100 % sammen før du handler. "
                 "Hva skal du bruke maskinen til, eller har du noen deler du vurderer?"
@@ -48,11 +47,11 @@ if "escalation_handled" not in st.session_state:
 
 # Sidebar Configuration & Help
 with st.sidebar:
-    st.title("💻 Multicom Agent")
+    st.title("Multicom Agent")
     st.caption("Proof of Concept - Multiagent Kjøpsveileder")
     
     st.divider()
-    st.subheader("⚙️ Konfigurasjon")
+    st.subheader("Konfigurasjon")
     
     provider_option = st.selectbox(
         "LLM-kilde:",
@@ -80,7 +79,7 @@ with st.sidebar:
         st.write(f"**Hovedkort:** {len(mbs)}")
 
     st.divider()
-    st.subheader("🧪 Hurtigtester (Akseptansekrav)")
+    st.subheader("Hurtigtester (Akseptansekrav)")
     if st.button("Test A: Kompatibilitet (Ryzen 5 7600X + B650)", use_container_width=True):
         st.session_state.prefill_prompt = "Passer AMD Ryzen 5 7600X med ASUS TUF GAMING B650-PLUS?"
         st.rerun()
@@ -94,12 +93,12 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
-    if st.button("🔄 Nullstill samtale", use_container_width=True):
+    if st.button("Nullstill samtale", use_container_width=True):
         st.session_state.thread_id = str(uuid.uuid4())
         st.session_state.messages = [
             {
                 "role": "assistant",
-                "content": "Hei! 👋 Samtalen er nullstilt. Hvilke komponenter kan jeg hjelpe deg med å validere?",
+                "content": "Hei! Samtalen er nullstilt. Hvilke komponenter kan jeg hjelpe deg med å validere?",
                 "validation": None,
             }
         ]
@@ -118,7 +117,7 @@ def get_graph(provider: str | None = None):
 agent_graph = get_graph(selected_provider)
 
 # Main UI Header
-st.title("🛒 Multicom Kjøpsveileder")
+st.title("Multicom Kjøpsveileder")
 st.markdown("Digital rådgiver drevet av et **multiagent-system** (Dialog-agent + Spesialist-agent) for maskinvarevalidering.")
 
 # Display Chat History
@@ -130,19 +129,19 @@ for msg in st.session_state.messages:
         if msg.get("validation"):
             val = msg["validation"]
             if val.get("compatible"):
-                st.success(f"✅ **Maskinvare validert:** Socket {val.get('socket_type')} er kompatibel! Totalpris: {val.get('total_price')} kr")
+                st.success(f"Maskinvare validert: Socket {val.get('socket_type')} er kompatibel! Totalpris: {val.get('total_price')} kr")
             else:
-                st.error("❌ **Inkompatibilitet oppdaget:** Soklene er ikke kompatible.")
+                st.error("Inkompatibilitet oppdaget: Soklene er ikke kompatible.")
 
 # Escalation Banner if triggered
 if st.session_state.escalated and not st.session_state.escalation_handled:
-    st.warning("⚠️ **Trenger du personlig hjelp?** Vi har registrert henvendelsen din og kan sette deg direkte over til en rådgiver.")
-    if st.button("👨‍💼 Eskaler til kundeservice (Åpne sak)"):
+    st.warning("Trenger du personlig hjelp? Vi har registrert henvendelsen din og kan sette deg direkte over til en rådgiver.")
+    if st.button("Eskaler til kundeservice (Åpne sak)"):
         st.session_state.escalation_handled = True
         st.success("Takk! Sak #MC-88291 er opprettet. En kundebehandler fra Multicom vil kontakte deg på e-post/telefon snarest.")
         st.rerun()
 elif st.session_state.escalation_handled:
-    st.info("ℹ️ Sak #MC-88291 er registrert hos kundeservice.")
+    st.info("Sak #MC-88291 er registrert hos kundeservice.")
 
 # Handle prefilled prompts from quick buttons
 prefill = st.session_state.pop("prefill_prompt", None)

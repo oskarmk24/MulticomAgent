@@ -77,13 +77,13 @@ def main():
     violations = check_files_for_avoid_terms(targets)
 
     if violations:
-        print(f"❌ Fant {len(violations)} brudd på ordlisten i GLOSSARY.md:\n")
+        print(f"FEIL: Fant {len(violations)} brudd på ordlisten i GLOSSARY.md:\n")
         for v in violations:
             print(f"  {v['file']}:{v['line']} - Forbudt ord '{v['term']}':")
             print(f"    {v['text']}\n")
         sys.exit(1)
     else:
-        print("✅ Ingen brudd på GLOSSARY.md funnet i kildekoden.")
+        print("OK: Ingen brudd på GLOSSARY.md funnet i kildekoden.")
         sys.exit(0)
 
 
