@@ -29,12 +29,12 @@ def test_streamlit_app_reset_button():
     assert not at.exception
 
 def test_streamlit_app_quick_test_button_populates_prompt():
-    at = AppTest.from_file(APP_PATH, default_timeout=10)
+    at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     # Click Test A button
     test_a_btn = next((b for b in at.button if "Test A" in b.label), None)
     assert test_a_btn is not None
-    test_a_btn.click().run()
+    test_a_btn.click().run(timeout=30)
     assert not at.exception
     # Should have processed and added message
     assert len(at.chat_message) >= 2

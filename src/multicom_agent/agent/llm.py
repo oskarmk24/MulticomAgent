@@ -9,7 +9,7 @@ load_dotenv()
 DEFAULT_MODELS = {
     "openai": "gpt-4o",
     "anthropic": "claude-3-5-sonnet-20241022",
-    "ollama": "llama3.1",
+    "ollama": "gemma4:e4b",
 }
 
 def get_chat_model(
@@ -20,20 +20,12 @@ def get_chat_model(
 ) -> BaseChatModel:
     """Initialize a chat model dynamically based on configuration.
     
-    Supports 'openai', 'anthropic', 'ollama', and 'mock'.
+    Defaults to local Ollama running Gemma (gemma4:e4b).
     """
-    configured_provider = provider or os.getenv("LLM_PROVIDER")
-    
-    if not configured_provider:
-        if os.getenv("OPENAI_API_KEY"):
-            configured_provider = "openai"
-        elif os.getenv("ANTHROPIC_API_KEY"):
-            configured_provider = "anthropic"
-        else:
-            configured_provider = "ollama"
-
+    configured_provider = provider or os.getenv("LLM_PROVIDER", "ollama")
     configured_provider = configured_provider.lower().strip()
-    selected_model = model or os.getenv("LLM_MODEL") or DEFAULT_MODELS.get(configured_provider, "gpt-4o")
+
+    selected_model = model or os.getenv("LLM_MODEL") or DEFAULT_MODELS.get(configured_provider, "gemma4:e4b")
 
     if configured_provider == "ollama":
         base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")

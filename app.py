@@ -56,16 +56,14 @@ with st.sidebar:
     
     provider_option = st.selectbox(
         "LLM-kilde:",
-        options=["Auto (Miljøvariabler)", "Ollama (Lokal)", "OpenAI", "Anthropic", "Simulert / Demo"],
+        options=["Ollama (gemma4:e4b)", "OpenAI", "Anthropic"],
         index=0,
     )
     
     provider_map = {
-        "Auto (Miljøvariabler)": None,
-        "Ollama (Lokal)": "ollama",
+        "Ollama (gemma4:e4b)": "ollama",
         "OpenAI": "openai",
         "Anthropic": "anthropic",
-        "Simulert / Demo": "mock",
     }
     selected_provider = provider_map[provider_option]
 
@@ -113,18 +111,7 @@ with st.sidebar:
 # Agent Graph caching with MemorySaver
 @st.cache_resource
 def get_graph(provider: str | None = None):
-    # If simulated demo selected or if testing, use mock
-    if provider == "mock":
-        from tests.test_acceptance import MockCustomerSupportLLM
-        llm = MockCustomerSupportLLM()
-    else:
-        try:
-            llm = get_chat_model(provider=provider)
-        except Exception:
-            # Fallback gracefully to demo mock if keys/Ollama are not reachable
-            from tests.test_acceptance import MockCustomerSupportLLM
-            llm = MockCustomerSupportLLM()
-
+    llm = get_chat_model(provider=provider, model="gemma4:e4b" if provider == "ollama" else None)
     checkpointer = MemorySaver()
     return create_agent_graph(llm=llm, checkpointer=checkpointer)
 
@@ -171,21 +158,11 @@ if user_input:
     # 2. Invoke multiagent graph with checkpointer thread_id
     config = {"configurable": {"thread_id": st.session_state.thread_id}}
     
-    with st.spinner("Kjøpsveileder og teknisk spesialist analyserer..."):
-        try:
-            result_state = agent_graph.invoke(
-                {"messages": [HumanMessage(content=user_input)]},
-                config=config,
-            )
-        except Exception as e:
-            # Fallback gracefully to demo mock if Ollama/API connection fails
-            from tests.test_acceptance import MockCustomerSupportLLM
-            fallback_graph = create_agent_graph(llm=MockCustomerSupportLLM(), checkpointer=MemorySaver())
-            result_state = fallback_graph.invoke(
-                {"messages": [HumanMessage(content=user_input)]},
-                config=config,
-            )
-            st.info("ℹ️ Kjører i offline/demo-modus (lokal LLM-tjeneste ikke tilkoblet).")
+    with st.spinner("Kjøpsveileder analyserer med Gemma (Ollama)..."):
+        result_state = agent_graph.invoke(
+            {"messages": [HumanMessage(content=user_input)]},
+            config=config,
+        )
 
     # 3. Retrieve final assistant message and state updates
     messages = result_state["messages"]
