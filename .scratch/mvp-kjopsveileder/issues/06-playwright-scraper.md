@@ -4,10 +4,10 @@
 
 **Blocked by:** 01: Prosjektmiljø, produkter.json seed-datasett og testrigg
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Skriptet kan kjøres uavhengig fra CLI (`python scripts/scrape_multicom.py`).
-- [ ] Navigerer til Multicoms CPU- og hovedkort-kategorier med Playwright headless browser.
-- [ ] Ekstraherer ID (varenummer), navn, pris, URL og spesifikasjoner (inkludert `socket_type`).
-- [ ] Validerer at uhentet data følger standardformatet før det skrives til eller flettes inn i `produkter.json`.
-- [ ] Inkluderer feilhåndtering ved nettverksavbrudd eller manglende felter.
+- [x] Skriptet kan kjøres uavhengig fra CLI (`python scripts/scrape_multicom.py`).
+- [x] Navigerer til Multicoms CPU- og hovedkort-kategorier med Playwright headless browser.
+- [x] Ekstraherer ID (varenummer), navn, pris, URL og spesifikasjoner (inkludert `socket_type`).
+- [x] Validerer at uhentet data følger standardformatet før det skrives til eller flettes inn i `produkter.json`.
+- [x] Inkluderer feilhåndtering ved nettverksavbrudd eller manglende felter.
