@@ -9,7 +9,11 @@ class CompatibilityResult(BaseModel):
     cpu_name: Optional[str] = None
     motherboard_name: Optional[str] = None
     socket_type: Optional[str] = None
+    cpu_socket: Optional[str] = None
+    motherboard_socket: Optional[str] = None
     total_price: Optional[int] = None
+    cpu_id: Optional[str] = None
+    motherboard_id: Optional[str] = None
 
 def _normalize_tokens(text: str) -> list[str]:
     return [t.lower() for t in re.split(r"[\s\-_,./+]+", text) if t]
@@ -75,34 +79,24 @@ def search_products(query: str, category: Optional[str] = None) -> list[dict[str
             results.append(p.model_dump())
     return results
 
+def _resolve_component(query: str, expected_category: str) -> tuple[Optional[Product], Optional[str]]:
+    prod = _find_product(query, category=expected_category) or _find_product(query)
+    if prod is None:
+        cat_label = "prosessor (CPU)" if expected_category == "CPU" else "hovedkort"
+        return None, f"Fant ikke {cat_label} med ID eller søketreff '{query}'. Ugyldig referanse."
+    if prod.kategori != expected_category:
+        return None, f"Produktet '{prod.navn}' ({prod.id}) er registrert som {prod.kategori}, ikke {expected_category}."
+    return prod, None
+
 def check_compatibility(cpu_id: str, motherboard_id: str) -> dict[str, Any]:
     """Deterministically check socket compatibility between a CPU and a motherboard."""
-    # Lookup products by ID or name
-    cpu = _find_product(cpu_id, category="CPU") or _find_product(cpu_id)
-    if cpu is None:
-        return CompatibilityResult(
-            compatible=False,
-            reason=f"Fant ikke prosessor (CPU) med ID eller søketreff '{cpu_id}'. Ugyldig referanse.",
-        ).model_dump()
+    cpu, error_cpu = _resolve_component(cpu_id, "CPU")
+    if error_cpu or cpu is None:
+        return CompatibilityResult(compatible=False, reason=error_cpu or "").model_dump()
 
-    if cpu.kategori != "CPU":
-        return CompatibilityResult(
-            compatible=False,
-            reason=f"Produktet '{cpu.navn}' ({cpu.id}) er registrert som {cpu.kategori}, ikke CPU.",
-        ).model_dump()
-
-    motherboard = _find_product(motherboard_id, category="Hovedkort") or _find_product(motherboard_id)
-    if motherboard is None:
-        return CompatibilityResult(
-            compatible=False,
-            reason=f"Fant ikke hovedkort med ID eller søketreff '{motherboard_id}'. Ugyldig referanse.",
-        ).model_dump()
-
-    if motherboard.kategori != "Hovedkort":
-        return CompatibilityResult(
-            compatible=False,
-            reason=f"Produktet '{motherboard.navn}' ({motherboard.id}) er registrert som {motherboard.kategori}, ikke Hovedkort.",
-        ).model_dump()
+    motherboard, error_mb = _resolve_component(motherboard_id, "Hovedkort")
+    if error_mb or motherboard is None:
+        return CompatibilityResult(compatible=False, reason=error_mb or "").model_dump()
 
     cpu_socket = cpu.socket_type.strip().upper()
     mb_socket = motherboard.socket_type.strip().upper()
@@ -112,14 +106,20 @@ def check_compatibility(cpu_id: str, motherboard_id: str) -> dict[str, Any]:
             compatible=False,
             cpu_name=cpu.navn,
             motherboard_name=motherboard.navn,
+            cpu_socket=cpu_socket or None,
+            motherboard_socket=mb_socket or None,
             reason="Mangler socket-informasjon på en eller begge komponenter for å kunne avgjøre kompatibilitet.",
         ).model_dump()
 
     if cpu_socket == mb_socket:
         return CompatibilityResult(
             compatible=True,
+            cpu_id=cpu.id,
+            motherboard_id=motherboard.id,
             cpu_name=cpu.navn,
             motherboard_name=motherboard.navn,
+            cpu_socket=cpu_socket,
+            motherboard_socket=mb_socket,
             socket_type=cpu_socket,
             total_price=cpu.pris + motherboard.pris,
             reason=f"Kompatible! Både {cpu.navn} og {motherboard.navn} benytter socket {cpu_socket}.",
@@ -127,8 +127,12 @@ def check_compatibility(cpu_id: str, motherboard_id: str) -> dict[str, Any]:
     else:
         return CompatibilityResult(
             compatible=False,
+            cpu_id=cpu.id,
+            motherboard_id=motherboard.id,
             cpu_name=cpu.navn,
             motherboard_name=motherboard.navn,
+            cpu_socket=cpu_socket,
+            motherboard_socket=mb_socket,
             socket_type=None,
             total_price=None,
             reason=f"Inkompatible: {cpu.navn} bruker socket {cpu_socket}, mens {motherboard.navn} har socket {mb_socket}. De fysiske soklene passer ikke sammen.",

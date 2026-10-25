@@ -1,0 +1,17 @@
+# Multicom Kjøpsveileder
+
+Digital shopping assistant for Multicom powered by a multiagent system (LangGraph).
+
+## Navigation Pointers
+
+- **Requirements & MVP Scope**: [kravspesifikasjon_for_mvp.md](kravspesifikasjon_for_mvp.md) - defines architecture, categories (CPU, Motherboard), and acceptance tests A, B, and C.
+- **Domain Language & Banned Terms**: [GLOSSARY.md](GLOSSARY.md) - canonical domain terms. Avoid terms are enforced by `python scripts/check_glossary.py`.
+- **Architectural Decisions**: [docs/adr/0001-deterministic-socket-validation.md](docs/adr/0001-deterministic-socket-validation.md) - why hardware validation is 100% deterministic Python logic.
+- **Issues & Backlog**: [.scratch/mvp-kjopsveileder/issues/](.scratch/mvp-kjopsveileder/issues/) - tracer-bullet tickets.
+
+## Commands
+
+- Run UI: `streamlit run app.py`
+- Run Tests: `pytest tests/`
+- Run Glossary Linter: `python scripts/check_glossary.py`
+- Run Scraper: `python scripts/scrape_multicom.py`

@@ -15,10 +15,10 @@ def extract_socket_from_text(text: str) -> Optional[str]:
     """Extract and normalize CPU/Motherboard socket type from text."""
     lower = text.lower()
     for pattern, normalized in SOCKET_REGEXES:
-        match = re.search(pattern, lower)
-        if match:
+        found_match = re.search(pattern, lower)
+        if found_match:
             if callable(normalized):
-                return normalized(match)
+                return normalized(found_match)
             return normalized
     return None
 

@@ -1,5 +1,5 @@
 from typing import Any, Optional
-from multicom_agent.tools.compatibility import check_compatibility, get_product_info, search_products
+from multicom_agent.tools.compatibility import check_compatibility, search_products
 
 SPECIALIST_SYSTEM_PROMPT = """Du er en streng teknisk validator for Multicom. 
 Du mottar henvendelser fra Dialog-agenten. 
@@ -10,15 +10,12 @@ Returner kun teknisk validering: TRUE eller FALSE, sammen med teknisk begrunnels
 def specialist_validate(cpu_query: str, motherboard_query: str) -> dict[str, Any]:
     """Execute hardware compatibility validation and return a structured report."""
     comp_result = check_compatibility(cpu_query, motherboard_query)
-    
-    cpu_info = get_product_info(cpu_query)
-    mb_info = get_product_info(motherboard_query)
 
     is_compatible = comp_result.get("compatible", False)
     socket_type = comp_result.get("socket_type")
     total_price = comp_result.get("total_price")
-    cpu_name = comp_result.get("cpu_name") or (cpu_info["navn"] if cpu_info else cpu_query)
-    mb_name = comp_result.get("motherboard_name") or (mb_info["navn"] if mb_info else motherboard_query)
+    cpu_name = comp_result.get("cpu_name") or cpu_query
+    mb_name = comp_result.get("motherboard_name") or motherboard_query
     
     suggested_alternative: Optional[dict[str, Any]] = None
 
@@ -32,9 +29,9 @@ def specialist_validate(cpu_query: str, motherboard_query: str) -> dict[str, Any
             f"Totalpris: {total_price} kr inkl. mva."
         )
     else:
-        # If incompatible and we have CPU socket, find matching motherboard
-        if cpu_info and cpu_info.get("spesifikasjoner", {}).get("socket_type"):
-            req_socket = cpu_info["spesifikasjoner"]["socket_type"]
+        # If incompatible and CPU socket was resolved, find matching motherboard
+        req_socket = comp_result.get("cpu_socket")
+        if req_socket:
             mb_matches = search_products(req_socket, category="Hovedkort")
             if mb_matches:
                 suggested_alternative = mb_matches[0]
