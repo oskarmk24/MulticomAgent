@@ -1,0 +1,179 @@
+import pytest
+from typing import Any, List, Optional
+from langchain_core.messages import (
+    BaseMessage,
+    HumanMessage,
+    AIMessage,
+    ToolMessage,
+    SystemMessage,
+)
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.outputs import ChatResult, ChatGeneration
+
+from multicom_agent.agent.graph import create_agent_graph, AgentState
+from multicom_agent.agent.specialist import specialist_validate
+
+class MockCustomerSupportLLM(BaseChatModel):
+    """Deterministic mock LLM for testing multiagent acceptance scenarios A, B, and C."""
+    
+    def _generate(
+        self,
+        messages: List[BaseMessage],
+        stop: Optional[List[str]] = None,
+        run_manager: Optional[Any] = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        # Check if last message is a ToolMessage (Turn 2 after specialist validation)
+        last_msg = messages[-1]
+        if isinstance(last_msg, ToolMessage):
+            content = str(last_msg.content)
+            if "VALIDATION RESULT: TRUE" in content:
+                reply = (
+                    "Ja, disse komponentene passer utmerket sammen! "
+                    "Både prosessor og hovedkort benytter AM5-sokkelen. "
+                    "Totalpris for begge komponentene er 5180 kr inkl. mva."
+                )
+            else:
+                reply = (
+                    "Nei, dessverre passer ikke disse sammen. "
+                    "Intel Core i7-14700K benytter socket LGA 1700, mens hovedkortet har socket AM5. "
+                    "For denne Intel-prosessoren anbefaler jeg heller et Z790-hovedkort som ASUS TUF GAMING Z790-PLUS WIFI."
+                )
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content=reply))])
+
+        # Turn 1: Analyze user question
+        human_msg = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
+        user_text = str(human_msg.content).lower() if human_msg else ""
+
+        # Test C: Frustration
+        if "frustrert" in user_text or "ingenting fungerer" in user_text:
+            reply = (
+                "Jeg beklager virkelig at du har denne opplevelsen! "
+                "Jeg forstår godt din frustrasjon. Ønsker du at jeg setter deg over til et menneske i kundeservice?"
+            )
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content=reply))])
+
+        # Test A: Ryzen 5 7600X + ASUS TUF B650
+        if "7600x" in user_text:
+            ai_msg = AIMessage(
+                content="",
+                tool_calls=[{
+                    "name": "validate_compatibility",
+                    "args": {
+                        "cpu_query": "AMD Ryzen 5 7600X",
+                        "motherboard_query": "ASUS TUF GAMING B650-PLUS",
+                    },
+                    "id": "call_am5_match",
+                }]
+            )
+            return ChatResult(generations=[ChatGeneration(message=ai_msg)])
+
+        # Test B: i7-14700K + ASUS TUF B650
+        if "14700k" in user_text:
+            ai_msg = AIMessage(
+                content="",
+                tool_calls=[{
+                    "name": "validate_compatibility",
+                    "args": {
+                        "cpu_query": "Intel Core i7-14700K",
+                        "motherboard_query": "ASUS TUF GAMING B650-PLUS",
+                    },
+                    "id": "call_intel_mismatch",
+                }]
+            )
+            return ChatResult(generations=[ChatGeneration(message=ai_msg)])
+
+        # Default fallback
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="Hei! Hva kan jeg hjelpe deg med i dag?"))])
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
+        return self
+
+    @property
+    def _llm_type(self) -> str:
+        return "mock_multicom_llm"
+
+
+def test_specialist_validation_direct_am5_match():
+    res = specialist_validate("AMD Ryzen 5 7600X", "ASUS TUF GAMING B650-PLUS")
+    assert res["compatible"] is True
+    assert res["socket_type"] == "AM5"
+    assert res["total_price"] == 5180
+    assert "AM5" in res["report"]
+    assert "5180" in res["report"]
+
+
+def test_specialist_validation_direct_lga1700_mismatch():
+    res = specialist_validate("Intel Core i7-14700K", "ASUS TUF GAMING B650-PLUS")
+    assert res["compatible"] is False
+    assert "LGA 1700" in res["report"]
+    assert "AM5" in res["report"]
+    assert "Z790" in res["report"] or "alternativ" in res["report"].lower()
+
+
+def test_acceptance_scenario_a_match_with_price():
+    """Test A: Bruker spør om Ryzen 5 7600X passer med ASUS TUF B650.
+    
+    Dialog-agent ruter til Spesialist -> Spesialist sjekker JSON og bekrefter AM5-match ->
+    Dialog-agent svarer kunden bekreftende og oppgir totalpris.
+    """
+    mock_llm = MockCustomerSupportLLM()
+    app = create_agent_graph(llm=mock_llm)
+
+    initial_state = {
+        "messages": [HumanMessage(content="Passer AMD Ryzen 5 7600X med ASUS TUF GAMING B650-PLUS?")],
+        "last_validation": None,
+        "escalated": False,
+        "escalation_reason": None,
+    }
+
+    final_state = app.invoke(initial_state)
+
+    messages = final_state["messages"]
+    # Check that tool call occurred
+    assert any(isinstance(m, ToolMessage) for m in messages), "Specialist tool was not invoked"
+    
+    # Check specialist validation result
+    val = final_state["last_validation"]
+    assert val is not None
+    assert val["compatible"] is True
+    assert val["socket_type"] == "AM5"
+    assert val["total_price"] == 5180
+
+    # Check final customer response
+    final_reply = messages[-1].content
+    assert "passer" in final_reply.lower()
+    assert "am5" in final_reply.lower()
+    assert "5180" in final_reply
+
+
+def test_acceptance_scenario_b_mismatch_with_pedagogical_explanation():
+    """Test B: Bruker spør om Intel Core i7-14700K på ASUS TUF B650.
+    
+    Spesialist oppdager LGA 1700 vs AM5 -> Dialog-agent advarer kunden og forklarer
+    pedagogisk hvorfor de ikke passer, samt foreslår et Z790-hovedkort.
+    """
+    mock_llm = MockCustomerSupportLLM()
+    app = create_agent_graph(llm=mock_llm)
+
+    initial_state = {
+        "messages": [HumanMessage(content="Kan jeg bruke Intel Core i7-14700K på det ASUS TUF B650-kortet?")],
+        "last_validation": None,
+        "escalated": False,
+        "escalation_reason": None,
+    }
+
+    final_state = app.invoke(initial_state)
+
+    messages = final_state["messages"]
+    assert any(isinstance(m, ToolMessage) for m in messages), "Specialist tool was not invoked"
+
+    val = final_state["last_validation"]
+    assert val is not None
+    assert val["compatible"] is False
+
+    final_reply = messages[-1].content
+    assert "ikke" in final_reply.lower()
+    assert "lga 1700" in final_reply.lower()
+    assert "am5" in final_reply.lower()
+    assert "z790" in final_reply.lower()
