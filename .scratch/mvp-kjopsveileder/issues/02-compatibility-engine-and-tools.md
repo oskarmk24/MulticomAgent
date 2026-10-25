@@ -4,9 +4,9 @@
 
 **Blocked by:** 01: Prosjektmiljø, produkter.json seed-datasett og testrigg
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `get_product_info(query: str)` finner riktig produkt basert på delvise navn (f.eks. "Ryzen 5 7600X", "ASUS TUF B650") samt eksakt ID, og returnerer full produktinfo.
-- [ ] `check_compatibility(cpu_id: str, motherboard_id: str)` henter spesifikasjoner for begge komponenter og sammenligner normalisert `socket_type` deterministisk i Python.
-- [ ] Returnerer et strukturert resultat: `compatible: bool`, `reason: str`, `cpu_name: str`, `motherboard_name: str`, `total_price: int`.
-- [ ] Omfattende enhetstester i `tests/test_tools.py` verifiserer match (f.eks. AM5 med AM5), mismatch (LGA 1700 med AM5) og feilhåndtering ved ugyldige ID-er.
+- [x] `get_product_info(query: str)` finner riktig produkt basert på delvise navn (f.eks. "Ryzen 5 7600X", "ASUS TUF B650") samt eksakt ID, og returnerer full produktinfo.
+- [x] `check_compatibility(cpu_id: str, motherboard_id: str)` henter spesifikasjoner for begge komponenter og sammenligner normalisert `socket_type` deterministisk i Python.
+- [x] Returnerer et strukturert resultat: `compatible: bool`, `reason: str`, `cpu_name: str`, `motherboard_name: str`, `total_price: int`.
+- [x] Omfattende enhetstester i `tests/test_tools.py` verifiserer match (f.eks. AM5 med AM5), mismatch (LGA 1700 med AM5) og feilhåndtering ved ugyldige ID-er.
