@@ -4,9 +4,9 @@
 
 **Blocked by:** 03: LangGraph multiagent-flyt med Dialog- og Spesialist-agenter (Test A & B)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `AgentState` utvides med `escalated: bool` og `escalation_reason: Optional[str]`.
-- [ ] Dialog-agentens instruks og ruting håndterer frustrerte henvendelser (f.eks. "Jeg er frustrert, dette er for dyrt og ingenting fungerer!").
-- [ ] Agenten svarer empatisk og tilbyr å sette kunden i kontakt med et menneske i kundeservice.
-- [ ] Automatisert test i `tests/test_acceptance.py` bekrefter Test C (Eskalering).
+- [x] `AgentState` utvides med `escalated: bool` og `escalation_reason: Optional[str]`.
+- [x] Dialog-agentens instruks og ruting håndterer frustrerte henvendelser (f.eks. "Jeg er frustrert, dette er for dyrt og ingenting fungerer!").
+- [x] Agenten svarer empatisk og tilbyr å sette kunden i kontakt med et menneske i kundeservice.
+- [x] Automatisert test i `tests/test_acceptance.py` bekrefter Test C (Eskalering).

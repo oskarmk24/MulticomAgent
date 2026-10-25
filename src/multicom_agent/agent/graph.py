@@ -17,30 +17,13 @@ from langgraph.checkpoint.memory import MemorySaver
 from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS
 from multicom_agent.agent.specialist import specialist_validate
 from multicom_agent.agent.llm import get_chat_model
+from multicom_agent.agent.sentiment import analyze_sentiment
 
 class AgentState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
     last_validation: Optional[dict[str, Any]]
     escalated: bool
     escalation_reason: Optional[str]
-
-
-FRUSTRATION_KEYWORDS = [
-    "frustrert",
-    "ingenting fungerer",
-    "for dyrt",
-    "dårlig",
-    "hater dette",
-    "menneske",
-    "kundeservice",
-    "lei meg",
-    "forbannet",
-    "ubrukelig",
-]
-
-def _detect_frustration(text: str) -> bool:
-    lower = text.lower()
-    return any(keyword in lower for keyword in FRUSTRATION_KEYWORDS)
 
 
 def create_agent_graph(
@@ -69,9 +52,11 @@ def create_agent_graph(
         escalation_reason = state.get("escalation_reason")
 
         last_human_msg = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
-        if last_human_msg and _detect_frustration(str(last_human_msg.content)):
-            escalated = True
-            escalation_reason = "Kunde uttrykker frustrasjon eller ber om menneskelig hjelp."
+        if last_human_msg:
+            sentiment_analysis = analyze_sentiment(str(last_human_msg.content))
+            if sentiment_analysis.should_escalate:
+                escalated = True
+                escalation_reason = sentiment_analysis.reason
 
         response = model_with_tools.invoke(messages)
 

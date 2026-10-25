@@ -177,3 +177,32 @@ def test_acceptance_scenario_b_mismatch_with_pedagogical_explanation():
     assert "lga 1700" in final_reply.lower()
     assert "am5" in final_reply.lower()
     assert "z790" in final_reply.lower()
+
+
+def test_acceptance_scenario_c_escalation_on_frustration():
+    """Test C: Bruker sier: 'Jeg er frustrert, dette er for dyrt og ingenting fungerer!'
+    
+    Dialog-agent fanger opp sentimentet, setter escalated=True i AgentState, og tilbyr
+    å sette kunden over til et menneske i kundeservice.
+    """
+    mock_llm = MockCustomerSupportLLM()
+    app = create_agent_graph(llm=mock_llm)
+
+    initial_state = {
+        "messages": [HumanMessage(content="Jeg er frustrert, dette er for dyrt og ingenting fungerer!")],
+        "last_validation": None,
+        "escalated": False,
+        "escalation_reason": None,
+    }
+
+    final_state = app.invoke(initial_state)
+
+    # Check escalation flag and reason in state
+    assert final_state["escalated"] is True
+    assert final_state["escalation_reason"] is not None
+    assert "frustrasjon" in final_state["escalation_reason"].lower() or "sinne" in final_state["escalation_reason"].lower()
+
+    # Check agent's empathetic response
+    messages = final_state["messages"]
+    final_reply = messages[-1].content
+    assert "kundeservice" in final_reply.lower() or "menneske" in final_reply.lower()
