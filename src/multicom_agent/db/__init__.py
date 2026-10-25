@@ -1,1 +1,1 @@
-"""Database and data access layer."""
+"""Produktdatabase og dataaksesslag."""

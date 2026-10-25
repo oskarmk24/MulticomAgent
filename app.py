@@ -76,7 +76,7 @@ with st.sidebar:
 
     st.divider()
     st.subheader("🧪 Hurtigtester (Akseptansekrav)")
-    if st.button("Test A: Match (Ryzen 5 7600X + B650)", use_container_width=True):
+    if st.button("Test A: Kompatibilitet (Ryzen 5 7600X + B650)", use_container_width=True):
         st.session_state.prefill_prompt = "Passer AMD Ryzen 5 7600X med ASUS TUF GAMING B650-PLUS?"
         st.rerun()
 
@@ -136,14 +136,14 @@ for msg in st.session_state.messages:
         if msg.get("validation"):
             val = msg["validation"]
             if val.get("compatible"):
-                st.success(f"✅ **Maskinvare validert:** Socket {val.get('socket_type')} matcher! Totalpris: {val.get('total_price')} kr")
+                st.success(f"✅ **Maskinvare validert:** Socket {val.get('socket_type')} er kompatibel! Totalpris: {val.get('total_price')} kr")
             else:
                 st.error("❌ **Inkompatibilitet oppdaget:** Soklene er ikke kompatible.")
 
 # Escalation Banner if triggered
 if st.session_state.escalated and not st.session_state.escalation_handled:
     st.warning("⚠️ **Trenger du personlig hjelp?** Vi har registrert henvendelsen din og kan sette deg direkte over til en rådgiver.")
-    if st.button("👨‍💼 Overfør til kundeservice (Åpne sak)"):
+    if st.button("👨‍💼 Eskaler til kundeservice (Åpne sak)"):
         st.session_state.escalation_handled = True
         st.success("Takk! Sak #MC-88291 er opprettet. En kundebehandler fra Multicom vil kontakte deg på e-post/telefon snarest.")
         st.rerun()
