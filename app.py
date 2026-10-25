@@ -1,5 +1,12 @@
 import os
+import sys
 import uuid
+from pathlib import Path
+
+# Ensure src/ is always on sys.path regardless of how streamlit is launched
+ROOT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT_DIR / "src"))
+
 import streamlit as st
 from langchain_core.messages import HumanMessage, AIMessage
 from langgraph.checkpoint.memory import MemorySaver
