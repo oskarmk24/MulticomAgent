@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <title>Leksjon 1: Helikopterperspektivet – Hvordan systemet henger sammen</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+  <h1>Leksjon 1: Helikopterperspektivet</h1>
+  <p><em>Mål: Lære hvordan de fire hovedlagene i Multicom Kjøpsveileder samspiller, slik at du kan forklare arkitekturen presist til bedriften.</em></p>
+
+  <h2>1. De 4 lagene i arkitekturen</h2>
+  <p>Når en kunde bruker kjøpsveilederen, beveger dataene seg gjennom fire distinkte lag:</p>
+
+  <div class="card">
+    <h3>1. Brukergrensesnitt (Streamlit &mdash; <code>app.py</code>)</h3>
+    <p>Presentasjonslaget. Kjører som en lokal webapplikasjon. Hver gang brukeren sender en melding, kjører Streamlit koden på nytt, opprettholder samtalehistorikken via en unik <code>thread_id</code>, og sender meldingen inn i agentgrafen.</p>
+  </div>
+
+  <div class="card">
+    <h3>2. Orkestrering &amp; Tilstandsmaskin (LangGraph &mdash; <code>graph.py</code>)</h3>
+    <p>Hjernen i arbeidsflyten. I stedet for en tradisjonell "chatbot-loop" som gjetter hva den skal gjøre, er systemet en formell tilstandsmaskin (<code>StateGraph</code>). Den ruter forespørsler deterministisk mellom Dialog-agenten og Spesialist-agenten.</p>
+  </div>
+
+  <div class="card">
+    <h3>3. Språkmodell (Ollama &amp; Gemma &mdash; <code>llm.py</code>)</h3>
+    <p>Intelligensen. Den lokale modellen (<code>gemma4:e4b</code>) forstår naturlig brukerspråk. Når Dialog-agenten oppdager at kunden snakker om maskinvare, kaller Gemma et strukturert verktøy (<code>validate_compatibility</code>) i stedet for å svare direkte.</p>
+  </div>
+
+  <div class="card">
+    <h3>4. Deterministisk Validering (Python &amp; JSON &mdash; <code>compatibility.py</code>)</h3>
+    <p>Sannhetskilden. Når spesialisten mottar oppdraget fra Gemma, brukes ren Python-kode for å sjekke om soklene (f.eks. AM5 mot AM5) matcher i <code>produkter.json</code>. Språkmodellen får aldri gjette på fysisk maskinvarekompatibilitet (ADR-0001).</p>
+  </div>
+
+  <h2>2. Hvorfor to agenter fremfor én stor prompt?</h2>
+  <p>Dette er et klassisk spørsmål du vil få fra tekniske ledere eller kolleger: <em>"Hvorfor ikke bare mate hele produktlista inn i én ChatGPT/Gemma-prompt og la den svare?"</em></p>
+  
+  <blockquote>
+    <strong>Svaret du gir bedriften:</strong><br>
+    Språkmodeller er probabilistiske (sannsynlighetsbaserte) og hallusinerer regelmessig på finmaskede tekniske tall, sokkelstandarder og priser. Ved å splitte systemet i to roller oppnår vi det beste fra to verdener:
+    <ul>
+      <li><strong>Dialog-agenten</strong> er kundenær, høflig, pedagogisk og oversetter teknisk sjargong.</li>
+      <li><strong>Spesialist-agenten</strong> snakker aldri med kunden, men utfører en 100 % regelbasert, deterministisk kontroll i Python.</li>
+    </ul>
+  </blockquote>
+
+  <h2>3. Hva skjer steg-for-steg når kunden spør?</h2>
+  <ol>
+    <li><strong>Kunde:</strong> <em>"Passer AMD Ryzen 5 7600X med ASUS TUF GAMING B650-PLUS?"</em></li>
+    <li><strong>Dialog-agent (Gemma):</strong> Forstår intensjonen og genererer et verktøykall: <code>validate_compatibility(cpu="Ryzen 5 7600X", mb="ASUS TUF B650")</code>.</li>
+    <li><strong>LangGraph Router:</strong> Fanger opp verktøykall og ruter oppgaven direkte til Spesialist-noden.</li>
+    <li><strong>Spesialist-node (Python):</strong> Slår opp begge produktene i <code>produkter.json</code>, finner at begge har sokkel <code>AM5</code>, regner ut totalpris (5180 kr) og returnerer en teknisk rapport.</li>
+    <li><strong>Dialog-agent (Gemma):</strong> Mottar rapporten og formulerer det endelige, hyggelige svaret til kunden i nettleseren.</li>
+  </ol>
+
+  <h2>4. Kunnskapssjekk</h2>
+  <div class="quiz-container">
+    <div class="quiz-question">Hvorfor utføres sokkelsjekken av en Python-funksjon i stedet for at språkmodellen vurderer det direkte?</div>
+    <a class="quiz-option" href="javascript:alert('Feil: Språkmodellen har nok kapasitet, men kan hallusinere.')">Språkmodellen har for liten kapasitet til å lese JSON.</a>
+    <a class="quiz-option" href="javascript:alert('Riktig! Deterministisk kode eliminerer risikoen for feilkjøp.')">Deterministisk Python-kode eliminerer hallusinasjoner.</a>
+    <a class="quiz-option" href="javascript:alert('Feil: Multicom har ingen lisensbegrensninger mot LLM-sjekk.')">Multicom krever lisensmessig at Python gjør kontrollen.</a>
+  </div>
+
+  <h2>5. Anbefalt primærkilde</h2>
+  <p>Les gjennom <a href="https://langchain-ai.github.io/langgraph/concepts/" target="_blank">LangGraph Conceptual Guide</a> for å se hvordan tilstandsmaskiner og graf-orkestrering fungerer offisielt.</p>
+
+  <div class="footer">
+    <p>Spørsmål eller noe som er uklart? Spør meg i chatten, så går vi dypere inn i akkurat det du lurer på!</p>
+  </div>
+
+</body>
+</html>

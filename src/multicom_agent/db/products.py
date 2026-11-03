@@ -8,7 +8,7 @@ DEFAULT_DATA_PATH = Path(__file__).resolve().parent.parent.parent.parent / "prod
 class Product(BaseModel):
     id: str
     navn: str
-    kategori: Literal["CPU", "Hovedkort"]
+    kategori: Literal["CPU", "Hovedkort", "RAM", "GPU", "PSU"]
     pris: int
     spesifikasjoner: dict[str, Any]
     url: str
@@ -16,6 +16,15 @@ class Product(BaseModel):
     @property
     def socket_type(self) -> str:
         return str(self.spesifikasjoner.get("socket_type", "")).strip()
+
+    @property
+    def minnetype(self) -> str:
+        return str(self.spesifikasjoner.get("minnetype", "")).strip()
+
+    @property
+    def watt(self) -> Optional[int]:
+        val = self.spesifikasjoner.get("watt")
+        return int(val) if val is not None else None
 
 
 _CACHED_PRODUCTS: Optional[list[Product]] = None

@@ -31,3 +31,15 @@ _Avoid_: Avbrytelse, feilhåndtering, overføring
 **Valideringsforespørsel**:
 En intern henvendelse fra Dialog-agenten til Spesialist-agenten via et verktøykall for å sjekke om to spesifikke komponenter passer sammen.
 _Avoid_: Kompatibilitetsordre, backend-kall, sjekk-request
+
+**FAQ-agent**:
+Den interne oppslagsagenten som besvarer spørsmål om frakt, retur og kjøpsbetingelser basert på et isolert vilkårsdokument.
+_Avoid_: Hjelpebot, kundeservicebot, supportagent
+
+**Kjøpsvilkår**:
+De formelle betingelsene og retningslinjene for handel, frakt, retur og garanti hos Multicom.
+_Avoid_: Brukeravtale, forretningsbetingelser, avtaledokument
+
+**Vilkårsoppslag**:
+En intern henvendelse til en vektorbasert kunnskapskilde for å finne relevante utdrag fra kjøpsvilkårene.
+_Avoid_: FAQ-søk, dokumentsøk, RAG-kall

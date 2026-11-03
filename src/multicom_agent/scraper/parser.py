@@ -11,8 +11,14 @@ SOCKET_REGEXES = [
     (r"\b(str5|tr4|swrx8)\b", lambda m: m.group(1).upper()),
 ]
 
+MEMORY_REGEXES = [
+    (r"\b(ddr5)\b", "DDR5"),
+    (r"\b(ddr4)\b", "DDR4"),
+    (r"\b(ddr3)\b", "DDR3"),
+]
+
 def extract_socket_from_text(text: str) -> Optional[str]:
-    """Extract and normalize CPU/Motherboard socket type from text."""
+    """Extract and normalize CPU/Motherboard socket-type from text."""
     lower = text.lower()
     for pattern, normalized in SOCKET_REGEXES:
         found_match = re.search(pattern, lower)
@@ -20,6 +26,22 @@ def extract_socket_from_text(text: str) -> Optional[str]:
             if callable(normalized):
                 return normalized(found_match)
             return normalized
+    return None
+
+def extract_memory_type_from_text(text: str) -> Optional[str]:
+    """Extract memory standard (DDR4, DDR5) from text."""
+    lower = text.lower()
+    for pattern, normalized in MEMORY_REGEXES:
+        found_match = re.search(pattern, lower)
+        if found_match:
+            return normalized
+    return None
+
+def extract_wattage_from_text(text: str) -> Optional[int]:
+    """Extract PSU wattage from text (e.g. '750W' or '850 W')."""
+    match = re.search(r"\b(\d{3,4})\s*w\b", text.lower())
+    if match:
+        return int(match.group(1))
     return None
 
 def parse_price_string(price_str: str) -> int:
@@ -39,7 +61,8 @@ def normalize_product_record(raw: dict[str, Any]) -> Optional[Product]:
     kategori = raw.get("kategori")
     url = str(raw.get("url", "")).strip()
 
-    if not prod_id or not navn or kategori not in ("CPU", "Hovedkort") or not url:
+    valid_categories = ("CPU", "Hovedkort", "RAM", "GPU", "PSU")
+    if not prod_id or not navn or kategori not in valid_categories or not url:
         return None
 
     # Determine price
@@ -51,17 +74,33 @@ def normalize_product_record(raw: dict[str, Any]) -> Optional[Product]:
     if pris <= 0:
         return None
 
-    # Determine specifications and socket
+    # Determine specifications
     specs = raw.get("spesifikasjoner", {})
     if not isinstance(specs, dict):
         specs = {}
 
-    socket = specs.get("socket_type") or extract_socket_from_text(navn) or extract_socket_from_text(str(raw.get("spesifikasjoner_raw", "")))
+    full_text = f"{navn} {raw.get('spesifikasjoner_raw', '')}"
 
-    if not socket:
-        return None
+    if kategori in ("CPU", "Hovedkort"):
+        socket = specs.get("socket_type") or extract_socket_from_text(full_text)
+        if not socket:
+            return None
+        specs["socket_type"] = socket
 
-    specs["socket_type"] = socket
+        # Check for optional memory type on motherboards
+        mem_type = specs.get("minnetype") or extract_memory_type_from_text(full_text)
+        if mem_type:
+            specs["minnetype"] = mem_type
+
+    elif kategori == "RAM":
+        mem_type = specs.get("minnetype") or extract_memory_type_from_text(full_text)
+        if mem_type:
+            specs["minnetype"] = mem_type
+
+    elif kategori == "PSU":
+        watt = specs.get("watt") or extract_wattage_from_text(full_text)
+        if watt:
+            specs["watt"] = int(watt)
 
     return Product(
         id=prod_id,

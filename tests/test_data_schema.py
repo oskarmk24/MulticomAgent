@@ -5,7 +5,7 @@ import pytest
 PRODUCTS_FILE = Path(__file__).resolve().parent.parent / "produkter.json"
 
 REQUIRED_FIELDS = {"id", "navn", "kategori", "pris", "spesifikasjoner", "url"}
-VALID_CATEGORIES = {"CPU", "Hovedkort"}
+VALID_CATEGORIES = {"CPU", "Hovedkort", "RAM", "GPU", "PSU"}
 VALID_SOCKETS = {"AM5", "AM4", "LGA 1700", "LGA 1851"}
 
 def test_products_file_exists():
@@ -46,10 +46,11 @@ def test_products_file_has_valid_json_structure():
 
         # Specifications and socket_type
         assert isinstance(p["spesifikasjoner"], dict), f"Item {p['id']} 'spesifikasjoner' must be an object"
-        assert "socket_type" in p["spesifikasjoner"], f"Item {p['id']} missing 'socket_type' in spesifikasjoner"
-        socket = p["spesifikasjoner"]["socket_type"]
-        assert isinstance(socket, str) and socket.strip(), f"Item {p['id']} has empty 'socket_type'"
-        sockets_found.add(socket)
+        if p["kategori"] in ("CPU", "Hovedkort"):
+            assert "socket_type" in p["spesifikasjoner"], f"Item {p['id']} missing 'socket_type' in spesifikasjoner"
+            socket = p["spesifikasjoner"]["socket_type"]
+            assert isinstance(socket, str) and socket.strip(), f"Item {p['id']} has empty 'socket_type'"
+            sockets_found.add(socket)
 
         # URL
         assert isinstance(p["url"], str) and p["url"].startswith("http")

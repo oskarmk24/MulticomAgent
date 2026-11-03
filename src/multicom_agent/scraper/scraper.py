@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -8,20 +9,26 @@ from multicom_agent.scraper.parser import normalize_product_record
 
 logger = logging.getLogger(__name__)
 
-CATEGORY_URLS = {
+CategoryType = Literal["CPU", "Hovedkort", "RAM", "GPU", "PSU"]
+
+CATEGORY_URLS: dict[str, str] = {
     "CPU": "https://www.multicom.no/pc-komponenter/prosessor/cat-c/c100164",
     "Hovedkort": "https://www.multicom.no/pc-komponenter/hovedkort/cat-c/c100160",
+    "RAM": "https://www.multicom.no/pc-komponenter/minne/cat-c/c100161",
+    "GPU": "https://www.multicom.no/pc-komponenter/skjermkort/cat-c/c100162",
+    "PSU": "https://www.multicom.no/pc-komponenter/kabinett-og-stromforsyning/cat-c/c100165",
 }
 
 class MulticomScraper:
-    def __init__(self, headless: bool = True, timeout: int = 15000):
+    def __init__(self, headless: bool = True, timeout: int = 20000, politeness_delay: float = 1.5):
         self.headless = headless
         self.timeout = timeout
+        self.politeness_delay = politeness_delay
 
     async def scrape_category(
         self,
-        category: Literal["CPU", "Hovedkort"],
-        limit: int = 30,
+        category: CategoryType,
+        limit: int = 10,
     ) -> list[Product]:
         """Scrape product items from Multicom for a specific category using Playwright."""
         url = CATEGORY_URLS.get(category)
@@ -35,66 +42,94 @@ class MulticomScraper:
             return []
 
         products: list[Product] = []
+        seen_ids: set[str] = set()
 
         try:
             async with async_playwright() as p:
                 browser = await p.chromium.launch(headless=self.headless)
-                page = await browser.new_page()
+                context = await browser.new_context(
+                    user_agent=(
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/124.0.0.0 Safari/537.36"
+                    ),
+                    viewport={"width": 1280, "height": 800},
+                )
+                page = await context.new_page()
                 page.set_default_timeout(self.timeout)
 
-                logger.info(f"Navigating to {url}...")
+                logger.info(f"Navigerer til {url}...")
                 await page.goto(url, wait_until="domcontentloaded")
 
-                # Try common product card selectors
-                selectors = [
-                    ".product-list-item",
-                    ".product-item",
-                    "article.product",
-                    ".product-card",
-                    "div[data-product-id]",
-                ]
+                # Politeness delay to ensure gentle request rate and allow dynamic hydration
+                if self.politeness_delay > 0:
+                    await asyncio.sleep(self.politeness_delay)
 
-                product_elements = []
-                for sel in selectors:
-                    try:
-                        await page.wait_for_selector(sel, timeout=3000)
-                        product_elements = await page.query_selector_all(sel)
-                        if product_elements:
-                            logger.info(f"Found {len(product_elements)} products with selector '{sel}'")
-                            break
-                    except Exception:
+                # Find product links matching Multicom catalog URLs
+                anchors = await page.query_selector_all("a[href*='/cat-p/c/p']")
+                if not anchors:
+                    # Fallback to general product detail patterns
+                    anchors = await page.query_selector_all("a[href*='/p/']")
+
+                logger.info(f"Fant {len(anchors)} produktlenker på siden for {category}.")
+
+                for a in anchors:
+                    if len(products) >= limit:
+                        break
+
+                    href = await a.get_attribute("href") or ""
+                    full_url = href if href.startswith("http") else f"https://www.multicom.no{href}"
+                    text = (await a.inner_text()).strip()
+
+                    # Extract product ID from URL pattern: /cat-p/c/p10642301
+                    prod_id = ""
+                    if "/p" in href:
+                        raw_id = href.split("/p")[-1].split("?")[0].split("/")[0]
+                        prod_id = f"MC-{raw_id}"
+
+                    if not prod_id or prod_id in seen_ids or not text:
                         continue
 
-                # If specific selectors didn't match, extract links containing product patterns
-                if not product_elements:
-                    logger.info("Extracting product links from anchor tags...")
-                    anchors = await page.query_selector_all("a[href*='/cat-p/c/p']")
-                    for a in anchors[:limit]:
-                        href = await a.get_attribute("href") or ""
-                        full_url = href if href.startswith("http") else f"https://www.multicom.no{href}"
-                        text = await a.inner_text()
-                        
-                        # Extract product ID from URL
-                        prod_id = href.split("/p")[-1].split("?")[0].split("/")[0] if "/p" in href else ""
-                        if prod_id and text:
-                            raw_item = {
-                                "id": f"MC-{prod_id}",
-                                "navn": text.split("\n")[0].strip(),
-                                "kategori": category,
-                                "pris_raw": text,
-                                "spesifikasjoner_raw": text,
-                                "url": full_url,
-                            }
-                            normalized = normalize_product_record(raw_item)
-                            if normalized:
-                                products.append(normalized)
+                    # First line is typically product title, remainder contains price/specs
+                    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
+                    name = lines[0] if lines else ""
+
+                    raw_item = {
+                        "id": prod_id,
+                        "navn": name,
+                        "kategori": category,
+                        "pris_raw": text,
+                        "spesifikasjoner_raw": text,
+                        "url": full_url,
+                    }
+
+                    normalized = normalize_product_record(raw_item)
+                    if normalized:
+                        seen_ids.add(prod_id)
+                        products.append(normalized)
+                        logger.info(f"Registrert [{normalized.id}] {normalized.navn} ({normalized.pris} kr)")
 
                 await browser.close()
 
         except Exception as e:
-            logger.warning(f"Error during Playwright scrape of {category}: {e}")
+            logger.warning(f"Feil under Playwright-skraping av {category}: {e}")
 
         return products[:limit]
+
+    def save_products(
+        self,
+        products: list[Product],
+        target_path: Optional[Path] = None,
+        fresh: bool = False,
+    ) -> int:
+        """Save or merge products to the JSON dataset."""
+        dest_path = target_path or DEFAULT_DATA_PATH
+        if fresh:
+            with open(dest_path, "w", encoding="utf-8") as f:
+                json.dump([p.model_dump() for p in products], f, indent=2, ensure_ascii=False)
+            clear_product_cache()
+            return len(products)
+        return self.merge_products(products, target_path=dest_path)
 
     def merge_products(
         self,
