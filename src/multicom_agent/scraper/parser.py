@@ -39,9 +39,9 @@ def extract_memory_type_from_text(text: str) -> Optional[str]:
 
 def extract_wattage_from_text(text: str) -> Optional[int]:
     """Extract PSU wattage from text (e.g. '750W' or '850 W')."""
-    match = re.search(r"\b(\d{3,4})\s*w\b", text.lower())
-    if match:
-        return int(match.group(1))
+    found_wattage = re.search(r"\b(\d{3,4})\s*w\b", text.lower())
+    if found_wattage:
+        return int(found_wattage.group(1))
     return None
 
 def parse_price_string(price_str: str) -> int:
