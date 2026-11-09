@@ -17,6 +17,36 @@ MEMORY_REGEXES = [
     (r"\b(ddr3)\b", "DDR3"),
 ]
 
+# Each desktop chipset belongs to exactly one socket-type (fixed hardware fact).
+CHIPSET_SOCKETS: dict[str, str] = {
+    # AMD AM5
+    "a620": "AM5", "b650": "AM5", "b650e": "AM5", "x670": "AM5", "x670e": "AM5",
+    "b840": "AM5", "b850": "AM5", "x870": "AM5", "x870e": "AM5",
+    # AMD AM4
+    "a320": "AM4", "a520": "AM4", "b350": "AM4", "b450": "AM4", "b550": "AM4",
+    "x370": "AM4", "x470": "AM4", "x570": "AM4",
+    # Intel LGA 1851
+    "h810": "LGA 1851", "b860": "LGA 1851", "z890": "LGA 1851",
+    # Intel LGA 1700
+    "h610": "LGA 1700", "b660": "LGA 1700", "h670": "LGA 1700", "z690": "LGA 1700",
+    "b760": "LGA 1700", "h770": "LGA 1700", "z790": "LGA 1700",
+}
+
+def extract_chipset_from_text(text: str) -> Optional[str]:
+    """Find a known desktop chipset name (e.g. 'B650', 'Z790') in text."""
+    lower = text.lower()
+    # Longest names first so 'x670e' wins over 'x670'
+    for chipset in sorted(CHIPSET_SOCKETS, key=len, reverse=True):
+        if re.search(rf"(?<![a-z0-9]){chipset}(?![0-9])", lower):
+            return chipset.upper()
+    return None
+
+def socket_from_chipset(chipset: Optional[str]) -> Optional[str]:
+    """Look up the socket-type for a chipset, or None if unknown."""
+    if not chipset:
+        return None
+    return CHIPSET_SOCKETS.get(chipset.lower())
+
 def extract_socket_from_text(text: str) -> Optional[str]:
     """Extract and normalize CPU/Motherboard socket-type from text."""
     lower = text.lower()

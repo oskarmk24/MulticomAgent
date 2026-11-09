@@ -63,3 +63,32 @@ def test_check_compatibility_validates_categories():
     result = check_compatibility("MC-CPU-001", "MC-CPU-002")
     assert result["compatible"] is False
     assert "hovedkort" in result["reason"].lower()
+
+
+def test_find_products_filters_and_sorts_by_price():
+    from multicom_agent.tools.compatibility import find_products
+    hits = find_products(category="Hovedkort", socket="am5")
+    assert hits, "expected AM5 motherboards in seed data"
+    assert all(h["kategori"] == "Hovedkort" for h in hits)
+    assert all(h["spesifikasjoner"]["socket_type"] == "AM5" for h in hits)
+    prices = [h["pris"] for h in hits]
+    assert prices == sorted(prices)
+
+
+def test_find_products_respects_budget_and_query():
+    from multicom_agent.tools.compatibility import find_products
+    cheap = find_products(category="CPU", max_price=3000)
+    assert all(h["pris"] <= 3000 for h in cheap)
+    assert find_products(query="finnes-ikke-produkt") == []
+
+
+def test_specialist_search_report():
+    from multicom_agent.agent.specialist import specialist_search
+    report = specialist_search(category="CPU", max_price="3000", in_stock_only="false")
+    assert report.startswith("SØKERESULTAT")
+    assert "kr" in report
+    # A query that hits no product name falls back to the other filters
+    fallback = specialist_search(category="CPU", query="gaming")
+    assert "Ingen produktnavn inneholdt 'gaming'" in fallback
+    # Filters that exclude everything still report no hits
+    assert "Ingen produkter" in specialist_search(category="CPU", max_price=1)

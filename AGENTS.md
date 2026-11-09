@@ -15,3 +15,11 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 - Run Tests: `pytest tests/`
 - Run Glossary Linter: `python scripts/check_glossary.py`
 - Run Scraper: `python scripts/scrape_multicom.py`
+- Collect real product data (small scale, via sitemap): `python scripts/scrape_sitemap.py --limit 8 --max-sitemap-files 2`
+- Run UI with real product data: `PRODUKTDATA_PATH=data_test.json streamlit run app.py`
+
+## Product Data Files
+
+- `produkter.json` - hand-made seed data, committed. Tests depend on it; do not overwrite.
+- `data_test.json` - real product data from multicom.no, **gitignored and generated locally**. Every developer must create it with the sitemap command above before using `PRODUKTDATA_PATH=data_test.json`. Keep runs small until Multicom has agreed to larger-scale collection.
+- `.cache/sitemaps/` - local copy of Multicom's sitemap files (24-hour cache), gitignored.

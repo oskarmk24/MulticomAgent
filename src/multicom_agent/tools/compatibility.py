@@ -79,6 +79,35 @@ def search_products(query: str, category: Optional[str] = None) -> list[dict[str
             results.append(p.model_dump())
     return results
 
+def find_products(
+    category: Optional[str] = None,
+    max_price: Optional[int] = None,
+    socket: Optional[str] = None,
+    in_stock_only: bool = False,
+    query: Optional[str] = None,
+    limit: int = 8,
+) -> list[dict[str, Any]]:
+    """Filter the product catalogue deterministically and return the cheapest hits first."""
+    products = get_all_products()
+
+    def _norm(text: str) -> str:
+        return re.sub(r"\s+", "", text).upper()
+
+    if category:
+        products = [p for p in products if p.kategori.lower() == category.lower()]
+    if max_price:
+        products = [p for p in products if p.pris <= max_price]
+    if socket:
+        products = [p for p in products if _norm(p.socket_type) == _norm(socket)]
+    if in_stock_only:
+        products = [p for p in products if p.spesifikasjoner.get("lagerstatus", "På lager") == "På lager"]
+    if query:
+        tokens = _normalize_tokens(query)
+        products = [p for p in products if all(t in p.navn.lower() for t in tokens)]
+
+    products.sort(key=lambda p: p.pris)
+    return [p.model_dump() for p in products[:limit]]
+
 def _resolve_component(query: str, expected_category: str) -> tuple[Optional[Product], Optional[str]]:
     prod = _find_product(query, category=expected_category) or _find_product(query)
     if prod is None:

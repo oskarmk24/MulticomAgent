@@ -206,3 +206,33 @@ def test_acceptance_scenario_c_escalation_on_frustration():
     messages = final_state["messages"]
     final_reply = messages[-1].content
     assert "kundeservice" in final_reply.lower() or "menneske" in final_reply.lower()
+
+
+class _SearchThenAnswerLLM(BaseChatModel):
+    """Mock LLM: first asks for a catalogue search, then answers from the tool result."""
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        last = messages[-1]
+        if isinstance(last, ToolMessage):
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content=f"Forslag: {last.content}"))])
+        call = AIMessage(content="", tool_calls=[{
+            "id": "call_search", "name": "search_products",
+            "args": {"category": "CPU", "max_price": 3000},
+        }])
+        return ChatResult(generations=[ChatGeneration(message=call)])
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    @property
+    def _llm_type(self):
+        return "mock_search_llm"
+
+
+def test_search_products_routes_to_specialist():
+    app = create_agent_graph(llm=_SearchThenAnswerLLM())
+    final = app.invoke({"messages": [HumanMessage(content="Hvilken CPU får jeg under 3000 kr?")]})
+    tool_msgs = [m for m in final["messages"] if isinstance(m, ToolMessage)]
+    assert len(tool_msgs) == 1
+    assert tool_msgs[0].content.startswith("SØKERESULTAT")
+    assert final["messages"][-1].content.startswith("Forslag:")

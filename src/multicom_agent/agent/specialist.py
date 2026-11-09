@@ -1,5 +1,46 @@
 from typing import Any, Optional
-from multicom_agent.tools.compatibility import check_compatibility, search_products
+from multicom_agent.tools.compatibility import check_compatibility, find_products, search_products
+
+
+def specialist_search(
+    category: Optional[str] = None,
+    max_price: Optional[Any] = None,
+    socket: Optional[str] = None,
+    in_stock_only: Any = False,
+    query: Optional[str] = None,
+    **_ignored: Any,
+) -> str:
+    """Run a deterministic catalogue search and format the hits for the Dialog-agent."""
+    try:
+        price_limit = int(float(max_price)) if max_price not in (None, "") else None
+    except (TypeError, ValueError):
+        price_limit = None
+    stock_only = str(in_stock_only).lower() in ("true", "1", "yes", "ja")
+
+    filters = dict(
+        category=category or None,
+        max_price=price_limit,
+        socket=socket or None,
+        in_stock_only=stock_only,
+    )
+    hits = find_products(**filters, query=query or None)
+    note = ""
+    if not hits and query:
+        # Models often put a use case ("gaming") in query; retry without the name filter
+        hits = find_products(**filters)
+        if hits:
+            note = f" Ingen produktnavn inneholdt '{query}', så søket viser alle treff uten navnefilter."
+    if not hits:
+        return "SØKERESULTAT: Ingen produkter funnet med disse kriteriene."
+
+    lines = [f"SØKERESULTAT: {len(hits)} produkter (billigste først). Anbefal kun fra denne listen.{note}"]
+    for p in hits:
+        specs = p["spesifikasjoner"]
+        lines.append(
+            f"- {p['navn']} | {p['kategori']} | Sokkel: {specs.get('socket_type', '?')} | "
+            f"{p['pris']} kr | {specs.get('lagerstatus', 'ukjent lagerstatus')} | Varenr: {p['id']}"
+        )
+    return "\n".join(lines)
 
 SPECIALIST_SYSTEM_PROMPT = """Du er en streng teknisk validator for Multicom. 
 Du mottar henvendelser fra Dialog-agenten. 

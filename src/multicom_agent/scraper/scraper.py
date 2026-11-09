@@ -12,8 +12,8 @@ logger = logging.getLogger(__name__)
 CategoryType = Literal["CPU", "Hovedkort", "RAM", "GPU", "PSU"]
 
 CATEGORY_URLS: dict[str, str] = {
-    "CPU": "https://www.multicom.no/pc-komponenter/prosessor/cat-c/c100164",
-    "Hovedkort": "https://www.multicom.no/pc-komponenter/hovedkort/cat-c/c100160",
+    "CPU": "https://www.multicom.no/prosessor/cat-c/c100098",
+    "Hovedkort": "https://www.multicom.no/hovedkort/cat-c/c100070",
     "RAM": "https://www.multicom.no/pc-komponenter/minne/cat-c/c100161",
     "GPU": "https://www.multicom.no/pc-komponenter/skjermkort/cat-c/c100162",
     "PSU": "https://www.multicom.no/pc-komponenter/kabinett-og-stromforsyning/cat-c/c100165",
@@ -65,8 +65,14 @@ class MulticomScraper:
                 if self.politeness_delay > 0:
                     await asyncio.sleep(self.politeness_delay)
 
+                # Product listings are rendered client-side; wait until links appear
+                try:
+                    await page.wait_for_selector("a[href*='/cat-p/']", timeout=self.timeout)
+                except Exception:
+                    logger.warning(f"Ingen produktlenker dukket opp for {category} innen tidsfristen.")
+
                 # Find product links matching Multicom catalog URLs
-                anchors = await page.query_selector_all("a[href*='/cat-p/c/p']")
+                anchors = await page.query_selector_all("a[href*='/cat-p/']")
                 if not anchors:
                     # Fallback to general product detail patterns
                     anchors = await page.query_selector_all("a[href*='/p/']")
@@ -81,7 +87,7 @@ class MulticomScraper:
                     full_url = href if href.startswith("http") else f"https://www.multicom.no{href}"
                     text = (await a.inner_text()).strip()
 
-                    # Extract product ID from URL pattern: /cat-p/c/p10642301
+                    # Extract product ID from URL pattern: /cat-p/c100098/p1004925113
                     prod_id = ""
                     if "/p" in href:
                         raw_id = href.split("/p")[-1].split("?")[0].split("/")[0]

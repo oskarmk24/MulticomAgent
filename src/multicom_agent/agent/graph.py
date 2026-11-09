@@ -15,7 +15,7 @@ from langgraph.graph.message import add_messages
 from langgraph.checkpoint.memory import MemorySaver
 
 from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS
-from multicom_agent.agent.specialist import specialist_validate
+from multicom_agent.agent.specialist import specialist_search, specialist_validate
 from multicom_agent.agent.llm import get_chat_model
 from multicom_agent.agent.sentiment import analyze_sentiment
 
@@ -75,18 +75,19 @@ def create_agent_graph(
 
         if isinstance(last_message, AIMessage) and last_message.tool_calls:
             for tool_call in last_message.tool_calls:
+                args = tool_call.get("args", {}) or {}
                 if tool_call["name"] == "validate_compatibility":
-                    args = tool_call.get("args", {})
                     cpu_q = args.get("cpu_query", "")
                     mb_q = args.get("motherboard_query", "")
 
                     validation_data = specialist_validate(cpu_q, mb_q)
-                    tool_messages.append(
-                        ToolMessage(
-                            content=validation_data["report"],
-                            tool_call_id=tool_call["id"],
-                        )
-                    )
+                    content = validation_data["report"]
+                elif tool_call["name"] == "search_products":
+                    content = specialist_search(**args)
+                else:
+                    # Every tool call needs an answer, or the model API rejects the next turn
+                    content = f"Ukjent verktøy: {tool_call['name']}"
+                tool_messages.append(ToolMessage(content=content, tool_call_id=tool_call["id"]))
 
         return {
             "messages": tool_messages,
@@ -100,9 +101,7 @@ def create_agent_graph(
 
         last_message = messages[-1]
         if isinstance(last_message, AIMessage) and last_message.tool_calls:
-            for tc in last_message.tool_calls:
-                if tc["name"] == "validate_compatibility":
-                    return "specialist"
+            return "specialist"
 
         return END
 
