@@ -1,6 +1,6 @@
 import re
 from typing import Any, Optional
-from multicom_agent.db.products import Product
+from multicom_agent.db.products import ALLE_KATEGORIER, Product
 
 SOCKET_REGEXES = [
     (r"\b(am5)\b", "AM5"),
@@ -91,8 +91,7 @@ def normalize_product_record(raw: dict[str, Any]) -> Optional[Product]:
     kategori = raw.get("kategori")
     url = str(raw.get("url", "")).strip()
 
-    valid_categories = ("CPU", "Hovedkort", "RAM", "GPU", "PSU")
-    if not prod_id or not navn or kategori not in valid_categories or not url:
+    if not prod_id or not navn or kategori not in ALLE_KATEGORIER or not url:
         return None
 
     # Determine price

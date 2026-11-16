@@ -27,7 +27,7 @@ def search_products(
     in_stock_only: bool = False,
     query: Optional[str] = None,
 ) -> str:
-    """Søk i Multicoms produktutvalg. category: "CPU" eller "Hovedkort". max_price: høyeste pris i kroner. socket: f.eks. "AM5" eller "LGA 1851". in_stock_only: bare varer på lager. query: KUN merke- eller modellord fra produktnavnet, f.eks. "ryzen 7" eller "asrock". Ikke bruk bruksområder som "gaming" i query. For å finne en CPU og et hovedkort som passer sammen, søk etter CPU først, og deretter hovedkort med samme socket."""
+    """Søk i Multicoms produktutvalg. category: én av "CPU", "Hovedkort", "RAM", "GPU", "PSU", "Kabinett", "Kjøler", "SSD", "HDD". max_price: høyeste pris i kroner. socket: f.eks. "AM5" eller "LGA 1851". in_stock_only: bare varer på lager. query: KUN merke- eller modellord fra produktnavnet, f.eks. "ryzen 7" eller "asrock". Ikke bruk bruksområder som "gaming" i query. For å finne en CPU og et hovedkort som passer sammen, søk etter CPU først, og deretter hovedkort med samme socket."""
     # Stub bound to the LLM; executed in the LangGraph specialist node
     return "Søk sendt"
 

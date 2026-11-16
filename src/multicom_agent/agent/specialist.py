@@ -36,10 +36,14 @@ def specialist_search(
     lines = [f"SØKERESULTAT: {len(hits)} produkter (billigste først). Anbefal kun fra denne listen.{note}"]
     for p in hits:
         specs = p["spesifikasjoner"]
-        lines.append(
+        line = (
             f"- {p['navn']} | {p['kategori']} | Sokkel: {specs.get('socket_type', '?')} | "
             f"{p['pris']} kr | {specs.get('lagerstatus', 'ukjent lagerstatus')} | Varenr: {p['id']}"
         )
+        # Fields the scraper could not find. The Dialog-agent must say these are unverified, never guess.
+        if specs.get("mangler"):
+            line += f" | IKKE VERIFISERT (data mangler): {', '.join(specs['mangler'])}"
+        lines.append(line)
     return "\n".join(lines)
 
 SPECIALIST_SYSTEM_PROMPT = """Du er en streng teknisk validator for Multicom. 

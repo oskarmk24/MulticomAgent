@@ -16,10 +16,14 @@ def configured_data_path() -> Path:
     path = Path(configured)
     return path if path.is_absolute() else ROOT_DIR / path
 
+Kategori = Literal["CPU", "Hovedkort", "RAM", "GPU", "PSU", "Kabinett", "Kjøler", "SSD", "HDD"]
+ALLE_KATEGORIER: tuple[str, ...] = Kategori.__args__
+
+
 class Product(BaseModel):
     id: str
     navn: str
-    kategori: Literal["CPU", "Hovedkort", "RAM", "GPU", "PSU"]
+    kategori: Kategori
     pris: int
     spesifikasjoner: dict[str, Any]
     url: str

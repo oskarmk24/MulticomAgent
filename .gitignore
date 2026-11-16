@@ -46,3 +46,6 @@ htmlcov/
 # Create it with: python scripts/scrape_sitemap.py --limit 8 --max-sitemap-files 2
 # Use it with:    PRODUKTDATA_PATH=data_test.json streamlit run app.py
 data_test.json
+
+# Scraper output (tools/multicom_scraper). Raw data, regenerate with the scraper.
+tools/multicom_scraper/*.csv

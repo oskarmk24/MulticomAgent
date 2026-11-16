@@ -16,6 +16,7 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 - Run Glossary Linter: `python scripts/check_glossary.py`
 - Run Scraper: `python scripts/scrape_multicom.py`
 - Collect real product data (small scale, via sitemap): `python scripts/scrape_sitemap.py --limit 8 --max-sitemap-files 2`
+- Collect real product data with full spec tables, all part types: see [tools/multicom_scraper/README.md](tools/multicom_scraper/README.md) (`python scraper.py`, then `python export_produkter.py`)
 - Run UI with real product data: `PRODUKTDATA_PATH=data_test.json streamlit run app.py`
 
 ## Product Data Files
