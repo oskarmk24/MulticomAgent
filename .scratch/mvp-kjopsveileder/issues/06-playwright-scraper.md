@@ -12,4 +12,4 @@
 - [x] Validerer at uhentet data følger standardformatet før det skrives til eller flettes inn i `produkter.json`.
 - [x] Inkluderer feilhåndtering ved nettverksavbrudd eller manglende felter.
 
-> **Merk:** Ekte data for alle kategorier hentes nå uten Playwright, se 08 og ADR 0004. Dette skriptet beholdes for CPU og Hovedkort.
+> **Merk:** Skriptet er fjernet. Ekte data for alle kategorier hentes nå med én HTTP-basert skraper, se 08 og ADR 0004.

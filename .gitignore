@@ -43,7 +43,7 @@ htmlcov/
 # Local caches and experiment output
 .cache/
 # Real product data collected from multicom.no. Generated locally, never committed.
-# Create it with: python scripts/scrape_sitemap.py --limit 8 --max-sitemap-files 2
+# Create it with: cd tools/multicom_scraper && python scraper.py && python export_produkter.py  (see tools/multicom_scraper/README.md)
 # Use it with:    PRODUKTDATA_PATH=data_test.json streamlit run app.py
 data_test.json
 

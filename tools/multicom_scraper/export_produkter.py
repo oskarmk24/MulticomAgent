@@ -57,7 +57,7 @@ def as_number(text):
 
 
 def product_id(raw):
-    """'MC-<sku>' like the sitemap scraper; falls back to the p-number in the URL."""
+    """'MC-<sku>'; falls back to the p-number in the URL."""
     sku = (raw.get("sku") or "").strip()
     if not sku:
         found = re.search(r"/p(\d+)$", raw.get("url", ""))

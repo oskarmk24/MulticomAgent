@@ -6,8 +6,7 @@
 
 **Status:** done
 
-- [x] Sitemap-basert innsamling (`scripts/scrape_sitemap.py`) som leser JSON-LD fra produktsider.
-- [x] Kategoribasert innsamling med full spesifikasjonstabell (`tools/multicom_scraper/`) og eksport til agentformat med `mangler`-felt.
+- [x] Kategoribasert innsamling med full spesifikasjonstabell (`tools/multicom_scraper/`) og eksport til agentformat med `mangler`-felt. Dette er den eneste skraperen. Playwright-skriptet og den tidligere sitemap-skraperen er fjernet.
 - [x] `robots.txt` respekteres, det ventes mellom forespørsler, standardkjøringer er små.
 - [x] Full innsamling (`--all`) krever `--multicom-approved`.
 - [x] `produkter.json` overskrives aldri. Ekte data går til `data_test.json`, som ikke ligger i git.

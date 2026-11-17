@@ -9,7 +9,7 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 - **Architectural Decisions**: [docs/adr/](docs/adr/)
   - [0001](docs/adr/0001-deterministic-socket-validation.md) - why hardware validation is 100% deterministic Python logic.
   - [0003](docs/adr/0003-byggvalidering-med-ikke-verifisert.md) - build validation across categories, and the third outcome "ikke verifisert" instead of guessing.
-  - [0004](docs/adr/0004-datainnhenting-uten-nettleser.md) - why real product data is collected with plain HTTP instead of Playwright, and the small-scale limits.
+  - [0004](docs/adr/0004-datainnhenting-uten-nettleser.md) - why real product data is collected with one plain-HTTP scraper instead of Playwright, and the small-scale limits.
 - **Issues & Backlog**: [.scratch/mvp-kjopsveileder/issues/](.scratch/mvp-kjopsveileder/issues/) - tracer-bullet tickets.
 
 ## Commands
@@ -17,13 +17,11 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 - Run UI: `streamlit run app.py`
 - Run Tests: `pytest tests/`
 - Run Glossary Linter: `python scripts/check_glossary.py`
-- Run Scraper: `python scripts/scrape_multicom.py`
-- Collect real product data (small scale, via sitemap): `python scripts/scrape_sitemap.py --limit 8 --max-sitemap-files 2`
-- Collect real product data with full spec tables, all part types: see [tools/multicom_scraper/README.md](tools/multicom_scraper/README.md) (`python scraper.py`, then `python export_produkter.py`)
+- Collect real product data (small scale, all part types): `cd tools/multicom_scraper && python scraper.py && python export_produkter.py`. This is the only scraper; see [tools/multicom_scraper/README.md](tools/multicom_scraper/README.md).
+- Run Scraper Tests (offline): `cd tools/multicom_scraper && pytest`
 - Run UI with real product data: `PRODUKTDATA_PATH=data_test.json streamlit run app.py`
 
 ## Product Data Files
 
 - `produkter.json` - hand-made seed data, committed. Tests depend on it; do not overwrite.
-- `data_test.json` - real product data from multicom.no, **gitignored and generated locally**. Every developer must create it with the sitemap command above before using `PRODUKTDATA_PATH=data_test.json`. Keep runs small until Multicom has agreed to larger-scale collection.
-- `.cache/sitemaps/` - local copy of Multicom's sitemap files (24-hour cache), gitignored.
+- `data_test.json` - real product data from multicom.no, **gitignored and generated locally**. Every developer must create it with the scraper command above before using `PRODUKTDATA_PATH=data_test.json`. Keep runs small until Multicom has agreed to larger-scale collection.

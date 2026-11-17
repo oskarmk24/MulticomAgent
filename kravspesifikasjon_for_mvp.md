@@ -17,13 +17,13 @@ For å bevise kjernelogikken raskt, avgrenses MVP-en stramt:
 Følgende teknologier skal benyttes for utviklingen:
 *   **Orkestrering:** Python med `LangGraph` (for tilstandsmaskin/ruting av oppgaver).
 *   **Språkmodell (LLM):** Støtte for `Ollama` (lokal testing) og byttbart grensesnitt mot `OpenAI` (gpt-4o) / `Anthropic` (Claude 3.5 Sonnet) via API.
-*   **Datauthenting (Scraping):** `Playwright` for det opprinnelige MVP-skriptet. *(Etter MVP)* Ekte produktdata hentes med vanlige HTTP-forespørsler (`urllib`, `requests` + `BeautifulSoup`), fordi produktdataene ligger i sidens HTML (JSON-LD og spesifikasjonstabell). Se ADR 0004.
+*   **Datauthenting (Scraping):** Opprinnelig `Playwright`. *(Etter MVP)* Erstattet av én skraper med vanlige HTTP-forespørsler (`requests` + `BeautifulSoup`, i `tools/multicom_scraper/`), fordi produktdataene ligger i sidens HTML (JSON-LD og spesifikasjonstabell). Playwright-skriptet er fjernet. Se ADR 0004.
 *   **Datalagring (Mock DB):** Lokal `.json`-fil bygget av skrapeskriptet. `produkter.json` er håndlaget seed-data som testene bygger på. Ekte data lagres lokalt i `data_test.json` (ikke i git) og velges med miljøvariabelen `PRODUKTDATA_PATH`.
 *   **Frontend UI:** `Streamlit` for rask generering av chat-grensesnitt.
 
 ## 4. Datagrunnlag og Skraping
-Før agentene kan fungere, må det kjøres et isolert skrapeskript med Playwright på Multicoms kategori for CPU og Hovedkort.
-*(Etter MVP)* Ekte data for alle kategorier samles inn med skriptene beskrevet i ADR 0004. Innsamlingen respekterer `robots.txt`, venter mellom forespørslene og er begrenset til små kjøringer. En full innsamling (`--all`) avvises med mindre `--multicom-approved` er oppgitt.
+Før agentene kan fungere, må det kjøres et isolert skrapeskript på Multicoms kategorier. I MVP-en var dette et Playwright-skript for CPU og Hovedkort.
+*(Etter MVP)* Ekte data for alle kategorier samles inn med skraperen i `tools/multicom_scraper/` (ADR 0004). Innsamlingen respekterer `robots.txt`, venter mellom forespørslene og er begrenset til små kjøringer. En full innsamling (`--all`) avvises med mindre `--multicom-approved` er oppgitt.
 Dataen skal lagres i `produkter.json` (eller `data_test.json`) med følgende påkrevde struktur per objekt:
 *   `id` (String - varenummer)
 *   `navn` (String - fullt produktnavn)

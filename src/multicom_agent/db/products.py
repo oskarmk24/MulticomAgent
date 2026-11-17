@@ -52,7 +52,7 @@ def load_products(path: Optional[Path] = None) -> list[Product]:
         if data_path != DEFAULT_DATA_PATH:
             hint = (
                 " This file is generated locally and not stored in git. Create it with: "
-                "python scripts/scrape_sitemap.py --limit 8 --max-sitemap-files 2 "
+                "cd tools/multicom_scraper && python scraper.py && python export_produkter.py "
                 "(or unset PRODUKTDATA_PATH to use produkter.json)."
             )
         raise FileNotFoundError(f"Product data file not found at {data_path}.{hint}")
