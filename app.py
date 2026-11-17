@@ -164,15 +164,19 @@ for msg in st.session_state.messages:
                             tag = CHECK_STATUS_LABEL.get(chk["status"], chk["status"])
                             st.write(f"- **[{tag}] {chk['rule']}:** {chk['message']}")
 
-# Escalation Banner if triggered
+# Escalation banner. This proof of concept is not connected to Multicom's customer service,
+# so no case is created and nobody is contacted. The texts must say so, not pretend otherwise.
+DEMO_ESCALATION_NOTE = (
+    "Demo: Denne prototypen er ikke koblet til Multicoms kundeservice. "
+    "I en ferdig løsning ville samtalen nå blitt sendt videre til en rådgiver."
+)
 if st.session_state.escalated and not st.session_state.escalation_handled:
-    st.warning("Trenger du personlig hjelp? Vi har registrert henvendelsen din og kan sette deg direkte over til en rådgiver.")
-    if st.button("Eskaler til kundeservice (Åpne sak)"):
+    st.warning("Trenger du personlig hjelp? Her ville du blitt satt over til en rådgiver i kundeservice.")
+    if st.button("Overfør til kundeservice (demo)"):
         st.session_state.escalation_handled = True
-        st.success("Takk! Sak #MC-88291 er opprettet. En kundebehandler fra Multicom vil kontakte deg på e-post/telefon snarest.")
         st.rerun()
 elif st.session_state.escalation_handled:
-    st.info("Sak #MC-88291 er registrert hos kundeservice.")
+    st.info(DEMO_ESCALATION_NOTE)
 
 # Handle prefilled prompts from quick buttons
 prefill = st.session_state.pop("prefill_prompt", None)
