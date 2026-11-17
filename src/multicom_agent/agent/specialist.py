@@ -1,5 +1,44 @@
-from typing import Any, Optional
-from multicom_agent.tools.compatibility import check_compatibility, find_products, search_products
+from typing import Any, Optional, Sequence
+from multicom_agent.tools.compatibility import (
+    check_build_compatibility,
+    check_compatibility,
+    find_products,
+    search_products,
+)
+
+
+def _format_product_specs(specs: dict[str, Any]) -> str:
+    """Format relevant compatibility fields concisely for the Dialog-agent."""
+    parts: list[str] = []
+    if specs.get("socket_type"):
+        parts.append(f"Sokkel: {specs['socket_type']}")
+    if specs.get("minnetype"):
+        parts.append(f"Minne: {specs['minnetype']}")
+    if specs.get("ram_gb") and specs.get("ram_modules"):
+        parts.append(f"{specs['ram_gb']} GB ({specs['ram_modules']}x)")
+    elif specs.get("ram_slots"):
+        parts.append(f"Minnespor: {specs['ram_slots']}")
+    if specs.get("form_factor"):
+        parts.append(f"Formfaktor: {specs['form_factor']}")
+    if specs.get("length_mm"):
+        parts.append(f"Lengde: {specs['length_mm']} mm")
+    if specs.get("case_max_gpu_mm"):
+        parts.append(f"Maks GPU: {specs['case_max_gpu_mm']} mm")
+    if specs.get("cooler_height_mm"):
+        parts.append(f"Høyde: {specs['cooler_height_mm']} mm")
+    if specs.get("case_max_cooler_mm"):
+        parts.append(f"Maks kjøler: {specs['case_max_cooler_mm']} mm")
+    if specs.get("watt"):
+        parts.append(f"Effekt: {specs['watt']} W")
+    elif specs.get("cpu_power_w"):
+        parts.append(f"TDP: {specs['cpu_power_w']} W")
+    if specs.get("min_psu_w"):
+        parts.append(f"Min. PSU: {specs['min_psu_w']} W")
+    if specs.get("m2_slots"):
+        parts.append(f"M.2-spor: {specs['m2_slots']}")
+    if specs.get("interface"):
+        parts.append(f"Grensesnitt: {specs['interface']}")
+    return " | ".join(parts) if parts else "Ingen tekniske mål oppgitt"
 
 
 def specialist_search(
@@ -36,8 +75,9 @@ def specialist_search(
     lines = [f"SØKERESULTAT: {len(hits)} produkter (billigste først). Anbefal kun fra denne listen.{note}"]
     for p in hits:
         specs = p["spesifikasjoner"]
+        spec_summary = _format_product_specs(specs)
         line = (
-            f"- {p['navn']} | {p['kategori']} | Sokkel: {specs.get('socket_type', '?')} | "
+            f"- {p['navn']} | {p['kategori']} | {spec_summary} | "
             f"{p['pris']} kr | {specs.get('lagerstatus', 'ukjent lagerstatus')} | Varenr: {p['id']}"
         )
         # Fields the scraper could not find. The Dialog-agent must say these are unverified, never guess.
@@ -103,4 +143,71 @@ def specialist_validate(cpu_query: str, motherboard_query: str) -> dict[str, Any
         "total_price": total_price,
         "suggested_alternative": suggested_alternative,
         "report": report,
+    }
+
+
+def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, Any]:
+    """Validate compatibility across multiple PC components and return a structured report."""
+    result = check_build_compatibility(part_queries)
+    status = result["status"]
+    parts = result["parts"]
+    checks = result["checks"]
+    not_found = result["not_found"]
+    total_price = result["total_price"]
+
+    header_map = {
+        "COMPATIBLE": "VALIDATION RESULT: TRUE\nStatus: Alle kontrollerte komponenter er kompatible.",
+        "UNVERIFIED": "VALIDATION RESULT: UNVERIFIED\nStatus: Ingen feil funnet, men enkelte spesifikasjoner mangler for full bekreftelse.",
+        "INCOMPATIBLE": "VALIDATION RESULT: FALSE\nStatus: Inkompatible komponenter eller manglende produkt.",
+    }
+    lines = [header_map[status]]
+
+    if parts:
+        lines.append("Komponenter:")
+        for p in parts:
+            lines.append(f"- [{p['kategori']}] {p['navn']} ({p['pris']} kr, Varenr: {p['id']})")
+        if total_price is not None:
+            lines.append(f"Totalpris: {total_price} kr inkl. mva.")
+
+    if not_found:
+        lines.append(f"Ikke funnet i produktutvalget: {', '.join(not_found)}")
+
+    if result["duplicate_categories"]:
+        lines.append(f"Merk: Flere produkter fra samme kategori ({', '.join(result['duplicate_categories'])}).")
+
+    status_tag = {"PASS": "[OK]", "FAIL": "[FEIL]", "UNVERIFIED": "[IKKE VERIFISERT]"}
+    if checks:
+        lines.append("Kontrollpunkter:")
+        for c in checks:
+            lines.append(f"- {status_tag[c['status']]} {c['rule']}: {c['message']}")
+    elif not not_found and len(parts) >= 2:
+        lines.append("Ingen direkte kompatibilitetsregler gjelder mellom disse kategoriene.")
+
+    # Suggest a compatible motherboard if CPU and motherboard sockets failed
+    suggested_alternative: Optional[dict[str, Any]] = None
+    cpu_part = next((p for p in parts if p["kategori"] == "CPU"), None)
+    socket_fail = any(c["status"] == "FAIL" and "Sokkel" in c["rule"] for c in checks)
+    if socket_fail and cpu_part:
+        req_socket = cpu_part["spesifikasjoner"].get("socket_type", "")
+        if req_socket:
+            mb_alternatives = search_products(req_socket, category="Hovedkort")
+            if mb_alternatives:
+                suggested_alternative = mb_alternatives[0]
+                lines.append(
+                    f"Anbefalt kompatibelt hovedkort for {cpu_part['navn']} ({req_socket}): "
+                    f"{suggested_alternative['navn']} (Varenr: {suggested_alternative['id']}, Pris: {suggested_alternative['pris']} kr)."
+                )
+
+    return {
+        "kind": "build",
+        "compatible": result["compatible"],
+        "status": status,
+        "fully_verified": result["fully_verified"],
+        "total_price": total_price,
+        "parts": parts,
+        "checks": checks,
+        "unverified_reasons": result["unverified_reasons"],
+        "not_found": not_found,
+        "suggested_alternative": suggested_alternative,
+        "report": "\n".join(lines),
     }

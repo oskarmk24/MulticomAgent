@@ -13,7 +13,7 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from multicom_agent.agent.graph import create_agent_graph
 from multicom_agent.agent.llm import get_chat_model
-from multicom_agent.db.products import get_all_products
+from multicom_agent.db.products import ALLE_KATEGORIER, configured_data_path, get_all_products
 from multicom_agent.tools.compatibility import get_product_info
 
 st.set_page_config(
@@ -68,15 +68,21 @@ with st.sidebar:
 
     # Display product catalog statistics
     products = get_all_products()
-    cpus = [p for p in products if p.kategori == "CPU"]
-    mbs = [p for p in products if p.kategori == "Hovedkort"]
-    
+    category_counts = {
+        cat: sum(1 for p in products if p.kategori == cat)
+        for cat in ALLE_KATEGORIER
+    }
+    visible_categories = [
+        (cat, count) for cat, count in category_counts.items()
+        if count > 0 or cat in ("CPU", "Hovedkort")
+    ]
+
     st.metric("Tilgjengelige produkter", len(products))
-    col1, col2 = st.columns(2)
-    with col1:
-        st.write(f"**CPU-er:** {len(cpus)}")
-    with col2:
-        st.write(f"**Hovedkort:** {len(mbs)}")
+    st.caption(f"Datakilde: `{configured_data_path().name}`")
+    cols = st.columns(2)
+    for idx, (cat, count) in enumerate(visible_categories):
+        with cols[idx % 2]:
+            st.write(f"**{cat}:** {count}")
 
     st.divider()
     st.subheader("Hurtigtester (Akseptansekrav)")
@@ -91,6 +97,20 @@ with st.sidebar:
     if st.button("Test C: Eskalering (Kundefrustrasjon)", use_container_width=True):
         st.session_state.prefill_prompt = "Jeg er frustrert, dette er for dyrt og ingenting fungerer!"
         st.rerun()
+
+    extra_categories = [cat for cat, count in category_counts.items() if count > 0 and cat not in ("CPU", "Hovedkort")]
+    if extra_categories:
+        sample_parts = []
+        for cat in ("CPU", "Hovedkort", "RAM", "GPU", "Kabinett", "PSU", "Kjøler"):
+            first = next((p for p in products if p.kategori == cat), None)
+            if first:
+                sample_parts.append(first.navn)
+            if len(sample_parts) >= 4:
+                break
+        if len(sample_parts) >= 2:
+            if st.button("Test D: Flerkomponent-sjekk (ekte data)", use_container_width=True):
+                st.session_state.prefill_prompt = f"Passer disse delene sammen? {', '.join(sample_parts)}"
+                st.rerun()
 
     st.divider()
     if st.button("Nullstill samtale", use_container_width=True):
@@ -128,7 +148,22 @@ for msg in st.session_state.messages:
         # Display technical validation card if present
         if msg.get("validation"):
             val = msg["validation"]
-            if val.get("compatible"):
+            if val.get("kind") == "build":
+                status = val.get("status")
+                price_txt = f" Totalpris: {val.get('total_price')} kr" if val.get("total_price") is not None else ""
+                if status == "COMPATIBLE":
+                    st.success(f"Komponenter validert: Alle kontrollerte deler passer sammen!{price_txt}")
+                elif status == "UNVERIFIED":
+                    st.warning(f"Delvis validert: Ingen feil funnet, men enkelte spesifikasjoner mangler for full kontroll.{price_txt}")
+                else:
+                    st.error("Inkompatibilitet oppdaget mellom komponentene.")
+                checks = val.get("checks") or []
+                if checks:
+                    with st.expander("Tekniske kontrollpunkter"):
+                        for chk in checks:
+                            tag = {"PASS": "OK", "FAIL": "FEIL", "UNVERIFIED": "IKKE VERIFISERT"}.get(chk["status"], chk["status"])
+                            st.write(f"- **[{tag}] {chk['rule']}:** {chk['message']}")
+            elif val.get("compatible"):
                 st.success(f"Maskinvare validert: Socket {val.get('socket_type')} er kompatibel! Totalpris: {val.get('total_price')} kr")
             else:
                 st.error("Inkompatibilitet oppdaget: Soklene er ikke kompatible.")
@@ -156,21 +191,30 @@ if user_input:
 
     # 2. Invoke multiagent graph with checkpointer thread_id
     config = {"configurable": {"thread_id": st.session_state.thread_id}}
-    
-    with st.spinner("Kjøpsveileder analyserer med Gemma (Ollama)..."):
-        result_state = agent_graph.invoke(
-            {"messages": [HumanMessage(content=user_input)]},
-            config=config,
+
+    try:
+        with st.spinner(f"Kjøpsveileder analyserer med {provider_option}..."):
+            result_state = agent_graph.invoke(
+                {"messages": [HumanMessage(content=user_input)]},
+                config=config,
+            )
+
+        # 3. Retrieve final assistant message and state updates
+        messages = result_state["messages"]
+        last_assistant_msg = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
+        response_text = last_assistant_msg.content if last_assistant_msg else "Beklager, jeg kunne ikke behandle forespørselen."
+        last_validation = result_state.get("last_validation")
+
+        if result_state.get("escalated"):
+            st.session_state.escalated = True
+    except Exception as exc:
+        hint = (
+            "Kontroller at Ollama kjører lokalt med modellen `gemma4:e4b` (`ollama pull gemma4:e4b`)."
+            if selected_provider == "ollama"
+            else f"Kontroller at API-nøkkel for {provider_option} er konfigurert."
         )
-
-    # 3. Retrieve final assistant message and state updates
-    messages = result_state["messages"]
-    last_assistant_msg = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
-    response_text = last_assistant_msg.content if last_assistant_msg else "Beklager, jeg kunne ikke behandle forespørselen."
-    last_validation = result_state.get("last_validation")
-
-    if result_state.get("escalated"):
-        st.session_state.escalated = True
+        response_text = f"Kunne ikke kontakte språkmodellen ({provider_option}): {exc}\n\n{hint}"
+        last_validation = None
 
     # 4. Save and display assistant message
     st.session_state.messages.append({
@@ -178,5 +222,5 @@ if user_input:
         "content": response_text,
         "validation": last_validation,
     })
-    
+
     st.rerun()

@@ -15,7 +15,11 @@ from langgraph.graph.message import add_messages
 from langgraph.checkpoint.memory import MemorySaver
 
 from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS
-from multicom_agent.agent.specialist import specialist_search, specialist_validate
+from multicom_agent.agent.specialist import (
+    specialist_search,
+    specialist_validate,
+    specialist_validate_build,
+)
 from multicom_agent.agent.llm import get_chat_model
 from multicom_agent.agent.sentiment import analyze_sentiment
 
@@ -81,6 +85,10 @@ def create_agent_graph(
                     mb_q = args.get("motherboard_query", "")
 
                     validation_data = specialist_validate(cpu_q, mb_q)
+                    content = validation_data["report"]
+                elif tool_call["name"] == "validate_build":
+                    parts_arg = args.get("parts") or args.get("part_queries") or []
+                    validation_data = specialist_validate_build(parts_arg)
                     content = validation_data["report"]
                 elif tool_call["name"] == "search_products":
                     content = specialist_search(**args)
