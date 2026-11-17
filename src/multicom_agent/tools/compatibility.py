@@ -71,6 +71,18 @@ def _name_matches(query: str, products: list[Product]) -> list[Product]:
     return sorted(matches, key=lambda p: len(p.navn))
 
 
+def _without_unknown_words(query: str, products: list[Product]) -> str:
+    """Remove digit-free words that occur in no product name (e.g. "kortet", "den")."""
+    known: set[str] = set()
+    for p in products:
+        known.update(_normalize_tokens(p.navn))
+    kept = [
+        t for t in _normalize_tokens(query)
+        if any(ch.isdigit() for ch in t) or t in known or any(t in k for k in known)
+    ]
+    return " ".join(kept)
+
+
 def _resolve_build_part(query: str) -> tuple[Optional[Product], list[Product]]:
     """Resolve one part for build validation without guessing.
 
@@ -84,8 +96,20 @@ def _resolve_build_part(query: str) -> tuple[Optional[Product], list[Product]]:
         if p.id.lower() == lower or p.navn.lower() == lower:
             return p, []
     matches = _name_matches(cleaned, products)
+    if not matches:
+        # Customers and the Dialog-agent add everyday words ("det ASUS TUF B650-kortet").
+        # Drop words that appear in no product name at all, but never a word with a digit:
+        # a model code like "14700KS" that is not in the catalogue must stay "not found".
+        cleaned = _without_unknown_words(cleaned, products)
+        matches = _name_matches(cleaned, products) if cleaned else []
     if len(matches) == 1:
         return matches[0], []
+    # Several hits: a name containing every query word as a whole word wins, so
+    # "i7-14700K" picks the 14700K and not also the 14700KF.
+    query_tokens = set(_normalize_tokens(cleaned))
+    whole_word = [p for p in matches if query_tokens <= set(_normalize_tokens(p.navn))]
+    if len(whole_word) == 1:
+        return whole_word[0], []
     return None, matches
 
 def get_product_info(query: str) -> Optional[dict[str, Any]]:

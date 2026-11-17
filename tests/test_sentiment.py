@@ -20,3 +20,21 @@ def test_sentiment_neutral_greeting_does_not_escalate():
     res = analyze_sentiment("Hei, jeg skal bygge en ny gaming-PC med et budsjett på 15000 kr.")
     assert res.should_escalate is False
     assert res.reason is None
+
+
+@pytest.mark.parametrize("text", [
+    "Hva er åpningstidene til kundeservice?",
+    "Er 5000 kr for dyrt for en CPU?",
+    "Hvordan kontakter jeg kundeservice om en retur?",
+])
+def test_ordinary_questions_mentioning_service_or_price_do_not_escalate(text):
+    assert analyze_sentiment(text).should_escalate is False
+
+
+@pytest.mark.parametrize("text", [
+    "Kan du sette meg over til kundeservice?",
+    "Jeg vil prate med en ansatt",
+    "Dette føles som lureri",
+])
+def test_explicit_requests_and_complaints_escalate(text):
+    assert analyze_sentiment(text).should_escalate is True

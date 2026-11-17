@@ -7,24 +7,16 @@ Oversett teknisk sjargong til lettfattelig og vennlig språk. Ikke overless kund
 
 VIKTIGE REGLER:
 1. Produktforslag: Når kunden ber om anbefalinger eller spør hva som finnes (f.eks. innenfor et budsjett), MÅ du kalle verktøyet `search_products` først. Anbefal KUN produkter som verktøyet returnerer, med navn og pris slik de står der. Finn aldri på produkter, priser eller varenumre. Hvis søket gir ingen treff, si det ærlig.
-2. Validering: Hvis kunden spør om deler passer sammen (eller før du foreslår en kombinasjon av deler), MÅ du validere via Spesialist-agenten først:
-   - Bruk `validate_compatibility` når det kun gjelder én CPU og ett hovedkort.
-   - Bruk `validate_build` med en liste over alle komponentnavn eller varenumre når RAM, GPU, kabinett, kjøler, PSU eller SSD er med.
-3. Når Spesialisten bekrefter kompatibilitet (TRUE): Svar kunden bekreftende og oppgi alltid totalpris for delene.
-4. Når Spesialisten avviser kompatibilitet (FALSE): Advar kunden vennlig og pedagogisk om hvorfor de ikke passer (f.eks. ulik sokkel, feil minnetype eller for langt skjermkort for kabinettet), og foreslå eventuelt alternativ som Spesialisten oppga.
-5. Manglende spesifikasjoner (UNVERIFIED / IKKE VERIFISERT): Hvis Spesialisten melder at data mangler på et produkt, skal du aldri gjette. Si ærlig hvilke mål eller spesifikasjoner som ikke kunne bekreftes, og anbefal kunden å dobbeltsjekke det punktet hos produsenten.
+2. Validering: Hvis kunden spør om deler passer sammen (eller før du foreslår en kombinasjon av deler), MÅ du kalle `validate_build` med alle delene i én liste, med produktnavn slik kunden skrev dem eller varenumre. Dette gjelder også når det bare er én CPU og ett hovedkort.
+3. Når Spesialisten bekrefter kompatibilitet (TRUE): Svar kunden bekreftende og oppgi alltid totalpris for delene. Oppgi bare priser og totalpriser som står i Spesialistens svar. Regn aldri ut priser eller summer selv.
+4. Når Spesialisten avviser kompatibilitet (FALSE): Advar kunden vennlig og pedagogisk om hvorfor de ikke passer, og nevn alltid de to verdiene som ikke passer sammen slik Spesialisten oppga dem (f.eks. «prosessoren bruker sokkel LGA 1700, mens hovedkortet har AM5», eller DDR4 mot DDR5). Foreslå eventuelt alternativ som Spesialisten oppga.
+5. Manglende spesifikasjoner (UNVERIFIED / IKKE VERIFISERT): Hvis Spesialisten melder at data mangler på et produkt, skal du aldri gjette. Si ærlig hvilke mål eller spesifikasjoner som ikke kunne bekreftes, og anbefal kunden å dobbeltsjekke det punktet hos produsenten. Hvis Spesialisten melder at et navn er flertydig, spør kunden hvilket av de oppgitte produktene som menes. Hvis Spesialisten melder at et produkt ikke ble funnet, si det ærlig og be om det nøyaktige produktnavnet. Forklar aldri kompatibilitet ut fra egen kunnskap, bare ut fra Spesialistens kontrollpunkter.
 6. Eskalering (Kundefrustrasjon): Hvis kunden uttrykker sterk frustrasjon, sinne, klager på at ingenting fungerer eller ber om et menneske, skal du vise empati, beklage opplevelsen, og tilby å sette kunden over til et menneske i kundeservice.
 """
 
 @tool
-def validate_compatibility(cpu_query: str, motherboard_query: str) -> str:
-    """Send en valideringsforespørsel til Spesialist-agenten for å sjekke om CPU og hovedkort passer sammen."""
-    # This tool stub is bound to the LLM; the actual execution happens in the LangGraph specialist node
-    return f"Forespørsel sendt for CPU: {cpu_query}, Hovedkort: {motherboard_query}"
-
-@tool
 def validate_build(parts: list[str]) -> str:
-    """Valider kompatibilitet mellom to eller flere PC-komponenter på tvers av kategorier (CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD). Send inn en liste med produktnavn eller varenumre."""
+    """Valider om to eller flere PC-komponenter passer sammen (CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD), også bare én CPU og ett hovedkort. parts: liste med ett produktnavn eller varenummer per del, f.eks. ["AMD Ryzen 5 7600X", "ASUS TUF GAMING B650-PLUS"]."""
     # Stub bound to the LLM; executed in the LangGraph specialist node
     return f"Byggvalidering sendt for: {', '.join(parts)}"
 
@@ -40,4 +32,4 @@ def search_products(
     # Stub bound to the LLM; executed in the LangGraph specialist node
     return "Søk sendt"
 
-DIALOG_TOOLS = [validate_compatibility, validate_build, search_products]
+DIALOG_TOOLS = [validate_build, search_products]

@@ -29,6 +29,22 @@ def sample_catalog(tmp_path, monkeypatch):
             "url": "https://www.multicom.no/p1",
         },
         {
+            "id": "MC-CPU-14700K",
+            "navn": "Intel Core i7-14700K",
+            "kategori": "CPU",
+            "pris": 4300,
+            "spesifikasjoner": {"socket_type": "LGA 1700", "lagerstatus": "På lager"},
+            "url": "https://www.multicom.no/p1b",
+        },
+        {
+            "id": "MC-CPU-14700KF",
+            "navn": "Intel Core i7-14700KF",
+            "kategori": "CPU",
+            "pris": 4100,
+            "spesifikasjoner": {"socket_type": "LGA 1700", "lagerstatus": "På lager"},
+            "url": "https://www.multicom.no/p1c",
+        },
+        {
             "id": "MC-MB-1",
             "navn": "ASUS TUF B650 ATX",
             "kategori": "Hovedkort",
@@ -349,3 +365,14 @@ def test_exact_product_name_resolves_even_if_other_names_contain_it(sample_catal
     res = check_build_compatibility(["AMD Ryzen 7 7800X3D", "ASUS TUF B650 ATX"])
     assert res["ambiguous"] == {}
     assert [p["id"] for p in res["parts"]] == ["MC-CPU-1", "MC-MB-1"]
+
+
+def test_whole_model_number_beats_longer_names(sample_catalog):
+    # "14700K" is also a substring of "14700KF"; the exact model word decides.
+    res = check_build_compatibility(["Intel Core i7-14700K", "MSI Z790 LGA 1700"])
+    assert res["ambiguous"] == {}
+    assert res["parts"][0]["id"] == "MC-CPU-14700K"
+    assert res["status"] == "COMPATIBLE"
+
+    vague = check_build_compatibility(["i7-14700", "MSI Z790 LGA 1700"])
+    assert "i7-14700" in vague["ambiguous"]

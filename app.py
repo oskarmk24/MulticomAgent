@@ -163,10 +163,6 @@ for msg in st.session_state.messages:
                         for chk in checks:
                             tag = CHECK_STATUS_LABEL.get(chk["status"], chk["status"])
                             st.write(f"- **[{tag}] {chk['rule']}:** {chk['message']}")
-            elif val.get("compatible"):
-                st.success(f"Maskinvare validert: Socket {val.get('socket_type')} er kompatibel! Totalpris: {val.get('total_price')} kr")
-            else:
-                st.error("Inkompatibilitet oppdaget: Soklene er ikke kompatible.")
 
 # Escalation Banner if triggered
 if st.session_state.escalated and not st.session_state.escalation_handled:

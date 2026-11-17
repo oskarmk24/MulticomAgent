@@ -12,3 +12,4 @@
 - [x] Ved sokkelfeil foreslås et hovedkort med riktig sokkel.
 - [x] `validate_build` rutes til Spesialisten i grafen, og UI-et viser hvert kontrollpunkt.
 - [x] Tester i `tests/test_build_validation.py`.
+- [x] `validate_build` er Dialog-agentens eneste valideringsverktøy, også for én CPU og ett hovedkort (Test A og B).

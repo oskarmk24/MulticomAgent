@@ -7,11 +7,19 @@ class SentimentResult(BaseModel):
     sentiment: Literal["positive", "neutral", "negative"]
     reason: Optional[str] = None
 
+# Only clear frustration or an explicit request for a human escalates. Words that also
+# appear in ordinary questions ("kundeservice", "for dyrt") do not escalate on their own:
+# "Hva er åpningstidene til kundeservice?" or "Er 5000 kr for dyrt for en CPU?" are normal questions.
 FRUSTRATION_PATTERNS = [
     (r"\b(frustrert|forbannet|sint|irritert|oppgitt)\b", "Kunde uttrykker frustrasjon eller sinne"),
     (r"\b(ingenting fungerer|ubrukelig|søppel|dritt|bortkastet)\b", "Kunde uttrykker sterk misnøye med løsningen"),
-    (r"\b(for dyrt|lureri|svindel|ran)\b", "Kunde klager på priser eller opplever seg lurt"),
-    (r"\b(ekte menneske|snakke med et menneske|kundeservice|kontaktperson|menneskelig support)\b", "Kunde ber eksplisitt om et menneske i kundeservice"),
+    (r"\b(lureri|svindel|lurt)\b", "Kunde opplever seg lurt"),
+    (
+        r"\b(ekte menneske|menneskelig (hjelp|support)"
+        r"|(snakke|prate|chatte) med (et |en )?(ekte )?(menneske|person|ansatt|kundeservice)"
+        r"|(sett\w*|overfør\w*) meg (over )?til (et |en )?(menneske|kundeservice|ansatt))\b",
+        "Kunde ber eksplisitt om et menneske i kundeservice",
+    ),
 ]
 
 def analyze_sentiment(text: str) -> SentimentResult:

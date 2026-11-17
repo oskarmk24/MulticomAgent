@@ -3,7 +3,6 @@ from multicom_agent.tools.compatibility import (
     CHECK_STATUS_LABEL,
     RULE_SOCKET,
     check_build_compatibility,
-    check_compatibility,
     find_products,
     search_products,
 )
@@ -88,66 +87,6 @@ def specialist_search(
         lines.append(line)
     return "\n".join(lines)
 
-SPECIALIST_SYSTEM_PROMPT = """Du er en streng teknisk validator for Multicom. 
-Du mottar henvendelser fra Dialog-agenten. 
-Du snakker ALDRI direkte med kunden. 
-Bruk verktøyene dine til å slå opp i produktdatabasen (JSON) og sjekke om 'socket_type' på CPU og Hovedkort er identiske. 
-Returner kun teknisk validering: TRUE eller FALSE, sammen med teknisk begrunnelse og eventuelle alternative komponenter til Dialog-agenten."""
-
-def specialist_validate(cpu_query: str, motherboard_query: str) -> dict[str, Any]:
-    """Execute hardware compatibility validation and return a structured report."""
-    comp_result = check_compatibility(cpu_query, motherboard_query)
-
-    is_compatible = comp_result.get("compatible", False)
-    socket_type = comp_result.get("socket_type")
-    total_price = comp_result.get("total_price")
-    cpu_name = comp_result.get("cpu_name") or cpu_query
-    mb_name = comp_result.get("motherboard_name") or motherboard_query
-    
-    suggested_alternative: Optional[dict[str, Any]] = None
-
-    if is_compatible:
-        report = (
-            f"VALIDATION RESULT: TRUE\n"
-            f"Status: Kompatible.\n"
-            f"Prosessor: {cpu_name}\n"
-            f"Hovedkort: {mb_name}\n"
-            f"Felles sokkel: {socket_type}\n"
-            f"Totalpris: {total_price} kr inkl. mva."
-        )
-    else:
-        # If incompatible and CPU socket was resolved, find matching motherboard
-        req_socket = comp_result.get("cpu_socket")
-        if req_socket:
-            mb_matches = search_products(req_socket, category="Hovedkort")
-            if mb_matches:
-                suggested_alternative = mb_matches[0]
-
-        alt_text = ""
-        if suggested_alternative:
-            alt_text = (
-                f"\nAnbefalt kompatibelt alternativ for {cpu_name} ({req_socket}): "
-                f"{suggested_alternative['navn']} (Varenr: {suggested_alternative['id']}, Pris: {suggested_alternative['pris']} kr)."
-            )
-
-        report = (
-            f"VALIDATION RESULT: FALSE\n"
-            f"Status: Inkompatible.\n"
-            f"Begrunnelse: {comp_result.get('reason')}"
-            f"{alt_text}"
-        )
-
-    return {
-        "compatible": is_compatible,
-        "cpu_name": cpu_name,
-        "motherboard_name": mb_name,
-        "socket_type": socket_type,
-        "total_price": total_price,
-        "suggested_alternative": suggested_alternative,
-        "report": report,
-    }
-
-
 def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, Any]:
     """Validate compatibility across multiple PC components and return a structured report."""
     result = check_build_compatibility(part_queries)
@@ -168,7 +107,8 @@ def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, An
         lines.append("Komponenter:")
         for p in parts:
             lines.append(f"- [{p['kategori']}] {p['navn']} ({p['pris']} kr, Varenr: {p['id']})")
-        if total_price is not None:
+        # No total for a combination that does not work: the model would quote it as a price to pay.
+        if total_price is not None and status != "INCOMPATIBLE":
             lines.append(f"Totalpris: {total_price} kr inkl. mva.")
 
     if not_found:
@@ -203,6 +143,11 @@ def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, An
                 lines.append(
                     f"Anbefalt kompatibelt hovedkort for {cpu_part['navn']} ({req_socket}): "
                     f"{suggested_alternative['navn']} (Varenr: {suggested_alternative['id']}, Pris: {suggested_alternative['pris']} kr)."
+                )
+                # Give the total for the suggested pair, so the Dialog-agent never has to add prices itself.
+                lines.append(
+                    f"Totalpris for {cpu_part['navn']} + {suggested_alternative['navn']}: "
+                    f"{cpu_part['pris'] + suggested_alternative['pris']} kr inkl. mva."
                 )
 
     return {

@@ -11,7 +11,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.outputs import ChatResult, ChatGeneration
 
 from multicom_agent.agent.graph import create_agent_graph, AgentState
-from multicom_agent.agent.specialist import specialist_validate
+from multicom_agent.agent.specialist import specialist_validate_build
 
 class MockCustomerSupportLLM(BaseChatModel):
     """Deterministic mock LLM for testing multiagent acceptance scenarios A, B, and C."""
@@ -58,11 +58,8 @@ class MockCustomerSupportLLM(BaseChatModel):
             ai_msg = AIMessage(
                 content="",
                 tool_calls=[{
-                    "name": "validate_compatibility",
-                    "args": {
-                        "cpu_query": "AMD Ryzen 5 7600X",
-                        "motherboard_query": "ASUS TUF GAMING B650-PLUS",
-                    },
+                    "name": "validate_build",
+                    "args": {"parts": ["AMD Ryzen 5 7600X", "ASUS TUF GAMING B650-PLUS"]},
                     "id": "call_am5_match",
                 }]
             )
@@ -73,11 +70,8 @@ class MockCustomerSupportLLM(BaseChatModel):
             ai_msg = AIMessage(
                 content="",
                 tool_calls=[{
-                    "name": "validate_compatibility",
-                    "args": {
-                        "cpu_query": "Intel Core i7-14700K",
-                        "motherboard_query": "ASUS TUF GAMING B650-PLUS",
-                    },
+                    "name": "validate_build",
+                    "args": {"parts": ["Intel Core i7-14700K", "ASUS TUF B650"]},
                     "id": "call_intel_mismatch",
                 }]
             )
@@ -95,20 +89,21 @@ class MockCustomerSupportLLM(BaseChatModel):
 
 
 def test_specialist_validation_direct_am5_match():
-    res = specialist_validate("AMD Ryzen 5 7600X", "ASUS TUF GAMING B650-PLUS")
+    res = specialist_validate_build(["AMD Ryzen 5 7600X", "ASUS TUF GAMING B650-PLUS"])
     assert res["compatible"] is True
-    assert res["socket_type"] == "AM5"
+    assert res["status"] == "COMPATIBLE"
     assert res["total_price"] == 5180
     assert "AM5" in res["report"]
     assert "5180" in res["report"]
 
 
 def test_specialist_validation_direct_lga1700_mismatch():
-    res = specialist_validate("Intel Core i7-14700K", "ASUS TUF GAMING B650-PLUS")
+    res = specialist_validate_build(["Intel Core i7-14700K", "ASUS TUF B650"])
     assert res["compatible"] is False
     assert "LGA 1700" in res["report"]
     assert "AM5" in res["report"]
-    assert "Z790" in res["report"] or "alternativ" in res["report"].lower()
+    assert res["suggested_alternative"] is not None
+    assert "Z790" in res["suggested_alternative"]["navn"]
 
 
 def test_acceptance_scenario_a_match_with_price():
@@ -137,7 +132,7 @@ def test_acceptance_scenario_a_match_with_price():
     val = final_state["last_validation"]
     assert val is not None
     assert val["compatible"] is True
-    assert val["socket_type"] == "AM5"
+    assert val["status"] == "COMPATIBLE"
     assert val["total_price"] == 5180
 
     # Check final customer response
@@ -236,3 +231,54 @@ def test_search_products_routes_to_specialist():
     assert len(tool_msgs) == 1
     assert tool_msgs[0].content.startswith("SØKERESULTAT")
     assert final["messages"][-1].content.startswith("Forslag:")
+
+
+class _RecordingLLM(BaseChatModel):
+    """Mock LLM that records the system prompt it was given."""
+    seen_system: list = []
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.seen_system.append(str(messages[0].content))
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="OK"))])
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    @property
+    def _llm_type(self):
+        return "mock_recording_llm"
+
+
+def test_escalation_is_per_message_and_told_to_the_model():
+    from langgraph.checkpoint.memory import MemorySaver
+
+    llm = _RecordingLLM()
+    llm.seen_system.clear()
+    app = create_agent_graph(llm=llm, checkpointer=MemorySaver())
+    config = {"configurable": {"thread_id": "t1"}}
+
+    first = app.invoke({"messages": [HumanMessage(content="Jeg er frustrert, ingenting fungerer!")]}, config=config)
+    assert first["escalated"] is True
+    assert "MERK FOR DENNE MELDINGEN" in llm.seen_system[-1]
+
+    second = app.invoke({"messages": [HumanMessage(content="Ok, hvilken CPU passer til AM5?")]}, config=config)
+    assert second["escalated"] is False
+    assert "MERK FOR DENNE MELDINGEN" not in llm.seen_system[-1]
+
+
+def test_everyday_words_in_part_names_do_not_hide_the_product():
+    # Gemma passes names as the customer wrote them, e.g. "det ASUS TUF B650-kortet".
+    res = specialist_validate_build(["Intel Core i7-14700K", "ASUS TUF B650-kortet"])
+    assert res["not_found"] == []
+    assert res["status"] == "INCOMPATIBLE"
+    assert "LGA 1700" in res["report"] and "AM5" in res["report"]
+    assert "Z790" in res["suggested_alternative"]["navn"]
+    # The total for the suggested pair is given, so the model never adds prices itself.
+    assert "8080 kr" in res["report"]
+    # No total for the incompatible pair (4890 + 2390), which a model could quote by mistake.
+    assert "7280" not in res["report"]
+
+
+def test_unknown_model_code_is_not_matched_to_a_similar_product():
+    res = specialist_validate_build(["Intel Core i7-14700KS", "ASUS TUF B650"])
+    assert res["not_found"] == ["Intel Core i7-14700KS"]

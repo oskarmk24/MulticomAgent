@@ -8,14 +8,21 @@ load_dotenv()
 
 DEFAULT_MODELS = {
     "openai": "gpt-4o",
-    "anthropic": "claude-3-5-sonnet-20241022",
+    "anthropic": "claude-opus-5-5",
     "ollama": "gemma4:e4b",
 }
+
+# Current Claude models reject sampling parameters such as temperature (HTTP 400),
+# so they are only sent to providers that accept them.
+PROVIDERS_WITHOUT_TEMPERATURE = {"anthropic"}
+
+# Room for Claude's thinking plus the answer; LangChain's own default is much lower.
+ANTHROPIC_MAX_TOKENS = 16000
 
 def get_chat_model(
     provider: Optional[str] = None,
     model: Optional[str] = None,
-    temperature: float = 0.0,
+    temperature: Optional[float] = 0.0,
     **kwargs: Any,
 ) -> BaseChatModel:
     """Initialize a chat model dynamically based on configuration.
@@ -37,9 +44,15 @@ def get_chat_model(
             **kwargs,
         )
 
+    if configured_provider in PROVIDERS_WITHOUT_TEMPERATURE:
+        temperature = None
+    if configured_provider == "anthropic":
+        kwargs.setdefault("max_tokens", ANTHROPIC_MAX_TOKENS)
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+
     return init_chat_model(
         model=selected_model,
         model_provider=configured_provider,
-        temperature=temperature,
         **kwargs,
     )
