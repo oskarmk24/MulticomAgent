@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+import urllib.robotparser
 from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
@@ -23,8 +24,24 @@ HEADERS = { "User-Agent": "UiA Student testing, godkjent for skoleprosjekt" }
 FIELDNAMES = ["url", "name", "price", "currency", "availability", "brand", "sku", "category", "specs"]
 
 
+_robots = None
+
+
+def allowed_by_robots(url):
+    """Check multicom.no/robots.txt (downloaded once per run) before fetching a page."""
+    global _robots
+    if _robots is None:
+        response = requests.get(f"{BASE_URL}/robots.txt", headers=HEADERS, timeout=20)
+        response.raise_for_status()
+        _robots = urllib.robotparser.RobotFileParser()
+        _robots.parse(response.text.splitlines())
+    return _robots.can_fetch(HEADERS["User-Agent"], url)
+
+
 def fetch_html(url):
     """Download one page and return the raw HTML text. This is the only function that hits the network."""
+    if not allowed_by_robots(url):
+        raise PermissionError(f"robots.txt does not allow {url}")
     response = requests.get(url, headers=HEADERS, timeout=20)
     response.raise_for_status()
     return response.text
@@ -259,8 +276,15 @@ def parse_args(argv=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
                        help=f"max products to scrape this run (default {DEFAULT_LIMIT})")
-    group.add_argument("--all", action="store_true", help="no limit: the full scrape")
-    return parser.parse_args(argv)
+    group.add_argument("--all", action="store_true",
+                       help="no limit: the full scrape (needs --multicom-approved)")
+    parser.add_argument("--multicom-approved", action="store_true",
+                        help="confirm Multicom has agreed to large-scale collection (required with --all)")
+    args = parser.parse_args(argv)
+    if args.all and not args.multicom_approved:
+        parser.error("--all scrapes the whole site. Only run it after Multicom has agreed, "
+                     "and confirm with --multicom-approved.")
+    return args
 
 
 def main(argv=None):

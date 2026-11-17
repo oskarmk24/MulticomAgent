@@ -58,7 +58,12 @@ def test_limit_scrapes_only_n_products_mixed_across_categories(fake_run):
 
 def test_default_limit_is_10():
     assert scraper.parse_args([]).limit == 10
-    assert scraper.parse_args(["--all"]).all is True
+    assert scraper.parse_args(["--all", "--multicom-approved"]).all is True
+
+
+def test_all_requires_multicom_approval():
+    with pytest.raises(SystemExit):
+        scraper.parse_args(["--all"])
 
 
 def test_second_run_resumes_and_writes_one_header(fake_run):
@@ -95,5 +100,5 @@ def test_product_in_two_categories_belongs_to_the_first(fake_run, monkeypatch):
 
 def test_all_flag_scrapes_everything(fake_run):
     out, _ = fake_run
-    scraper.main(["--all"])
+    scraper.main(["--all", "--multicom-approved"])
     assert len(read_rows(out)) == 5

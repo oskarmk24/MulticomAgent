@@ -35,7 +35,7 @@ cd tools/multicom_scraper
    python scraper.py
    ```
    Run it again to add 10 more; products already in the CSV are skipped.
-   `--limit 50` for more, `--all` for everything (agree first).
+   `--limit 50` for more, `--all --multicom-approved` for everything (only after Multicom has agreed; `--all` alone is refused).
 3. **Export to the agent's format** (no network):
    ```bash
    python export_produkter.py
