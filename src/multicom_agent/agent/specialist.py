@@ -1,5 +1,7 @@
 from typing import Any, Optional, Sequence
 from multicom_agent.tools.compatibility import (
+    CHECK_STATUS_LABEL,
+    RULE_SOCKET,
     check_build_compatibility,
     check_compatibility,
     find_products,
@@ -157,7 +159,7 @@ def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, An
 
     header_map = {
         "COMPATIBLE": "VALIDATION RESULT: TRUE\nStatus: Alle kontrollerte komponenter er kompatible.",
-        "UNVERIFIED": "VALIDATION RESULT: UNVERIFIED\nStatus: Ingen feil funnet, men enkelte spesifikasjoner mangler for full bekreftelse.",
+        "UNVERIFIED": "VALIDATION RESULT: UNVERIFIED\nStatus: Ingen feil funnet, men enkelte spesifikasjoner eller produktvalg kunne ikke bekreftes.",
         "INCOMPATIBLE": "VALIDATION RESULT: FALSE\nStatus: Inkompatible komponenter eller manglende produkt.",
     }
     lines = [header_map[status]]
@@ -172,21 +174,26 @@ def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, An
     if not_found:
         lines.append(f"Ikke funnet i produktutvalget: {', '.join(not_found)}")
 
+    for query, candidates in result["ambiguous"].items():
+        lines.append(
+            f"Flertydig: '{query}' passer med flere produkter ({'; '.join(candidates)}). "
+            "Spør kunden hvilket produkt som menes, og valider på nytt med varenummeret."
+        )
+
     if result["duplicate_categories"]:
         lines.append(f"Merk: Flere produkter fra samme kategori ({', '.join(result['duplicate_categories'])}).")
 
-    status_tag = {"PASS": "[OK]", "FAIL": "[FEIL]", "UNVERIFIED": "[IKKE VERIFISERT]"}
     if checks:
         lines.append("Kontrollpunkter:")
         for c in checks:
-            lines.append(f"- {status_tag[c['status']]} {c['rule']}: {c['message']}")
-    elif not not_found and len(parts) >= 2:
+            lines.append(f"- [{CHECK_STATUS_LABEL[c['status']]}] {c['rule']}: {c['message']}")
+    elif not not_found and not result["ambiguous"] and len(parts) >= 2:
         lines.append("Ingen direkte kompatibilitetsregler gjelder mellom disse kategoriene.")
 
     # Suggest a compatible motherboard if CPU and motherboard sockets failed
     suggested_alternative: Optional[dict[str, Any]] = None
     cpu_part = next((p for p in parts if p["kategori"] == "CPU"), None)
-    socket_fail = any(c["status"] == "FAIL" and "Sokkel" in c["rule"] for c in checks)
+    socket_fail = any(c["status"] == "FAIL" and c["rule"] == RULE_SOCKET for c in checks)
     if socket_fail and cpu_part:
         req_socket = cpu_part["spesifikasjoner"].get("socket_type", "")
         if req_socket:
@@ -208,6 +215,7 @@ def specialist_validate_build(part_queries: Sequence[str] | str) -> dict[str, An
         "checks": checks,
         "unverified_reasons": result["unverified_reasons"],
         "not_found": not_found,
+        "ambiguous": result["ambiguous"],
         "suggested_alternative": suggested_alternative,
         "report": "\n".join(lines),
     }

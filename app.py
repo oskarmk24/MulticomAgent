@@ -14,7 +14,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from multicom_agent.agent.graph import create_agent_graph
 from multicom_agent.agent.llm import get_chat_model
 from multicom_agent.db.products import ALLE_KATEGORIER, configured_data_path, get_all_products
-from multicom_agent.tools.compatibility import get_product_info
+from multicom_agent.tools.compatibility import CHECK_STATUS_LABEL, get_product_info
 
 st.set_page_config(
     page_title="Multicom Kjøpsveileder",
@@ -154,14 +154,14 @@ for msg in st.session_state.messages:
                 if status == "COMPATIBLE":
                     st.success(f"Komponenter validert: Alle kontrollerte deler passer sammen!{price_txt}")
                 elif status == "UNVERIFIED":
-                    st.warning(f"Delvis validert: Ingen feil funnet, men enkelte spesifikasjoner mangler for full kontroll.{price_txt}")
+                    st.warning(f"Delvis validert: Ingen feil funnet, men enkelte spesifikasjoner eller produktvalg kunne ikke bekreftes.{price_txt}")
                 else:
                     st.error("Inkompatibilitet oppdaget mellom komponentene.")
                 checks = val.get("checks") or []
                 if checks:
                     with st.expander("Tekniske kontrollpunkter"):
                         for chk in checks:
-                            tag = {"PASS": "OK", "FAIL": "FEIL", "UNVERIFIED": "IKKE VERIFISERT"}.get(chk["status"], chk["status"])
+                            tag = CHECK_STATUS_LABEL.get(chk["status"], chk["status"])
                             st.write(f"- **[{tag}] {chk['rule']}:** {chk['message']}")
             elif val.get("compatible"):
                 st.success(f"Maskinvare validert: Socket {val.get('socket_type')} er kompatibel! Totalpris: {val.get('total_price')} kr")

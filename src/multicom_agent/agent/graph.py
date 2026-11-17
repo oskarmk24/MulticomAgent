@@ -87,7 +87,7 @@ def create_agent_graph(
                     validation_data = specialist_validate(cpu_q, mb_q)
                     content = validation_data["report"]
                 elif tool_call["name"] == "validate_build":
-                    parts_arg = args.get("parts") or args.get("part_queries") or []
+                    parts_arg = args.get("parts") or []
                     validation_data = specialist_validate_build(parts_arg)
                     content = validation_data["report"]
                 elif tool_call["name"] == "search_products":

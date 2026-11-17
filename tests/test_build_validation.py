@@ -9,7 +9,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from multicom_agent.agent.graph import create_agent_graph
 from multicom_agent.agent.specialist import specialist_search, specialist_validate_build
 from multicom_agent.db.products import clear_product_cache
-from multicom_agent.tools.compatibility import check_build_compatibility
+from multicom_agent.tools.compatibility import check_build_compatibility, find_products
 
 
 @pytest.fixture
@@ -133,6 +133,16 @@ def sample_catalog(tmp_path, monkeypatch):
                 "lagerstatus": "På lager",
             },
             "url": "https://www.multicom.no/p5b",
+        },
+        {
+            "id": "MC-PSU-200",
+            "navn": "Tiny 200W PSU",
+            "kategori": "PSU",
+            "pris": 300,
+            "spesifikasjoner": {
+                "watt": 200,
+            },
+            "url": "https://www.multicom.no/p5c",
         },
         {
             "id": "MC-CASE-ATX",
@@ -307,3 +317,35 @@ def test_graph_routes_validate_build_to_specialist(sample_catalog):
     assert val["kind"] == "build"
     assert val["status"] == "COMPATIBLE"
     assert val["total_price"] == 7200 + 1000 + 1100
+
+
+def test_in_stock_only_excludes_unknown_stock(sample_catalog):
+    ids = {p["id"] for p in find_products(category="PSU", in_stock_only=True)}
+    assert "MC-PSU-200" not in ids  # no lagerstatus in the data
+    assert {"MC-PSU-750", "MC-PSU-500"} <= ids
+
+
+def test_psu_without_gpu_includes_rest_of_system(sample_catalog):
+    # 200 W covers the CPU's 120 W alone, but not CPU + the rest of the machine.
+    res = check_build_compatibility(["MC-CPU-1", "MC-PSU-200"])
+    psu_check = next(c for c in res["checks"] if c["rule"] == "Strømforsyning (PSU / CPU)")
+    assert psu_check["status"] == "FAIL"
+    assert "Skjermkort er ikke tatt med" in psu_check["message"]
+
+    res_ok = check_build_compatibility(["MC-CPU-1", "MC-PSU-500"])
+    assert res_ok["status"] == "COMPATIBLE"
+
+
+def test_ambiguous_part_name_is_not_guessed(sample_catalog):
+    val = specialist_validate_build(["MC-CPU-1", "DDR"])
+    assert val["status"] == "UNVERIFIED"
+    assert val["compatible"] is False
+    assert all(p["kategori"] != "RAM" for p in val["parts"])
+    assert "Flertydig" in val["report"]
+    assert "MC-RAM-DDR5" in val["report"] and "MC-RAM-DDR4" in val["report"]
+
+
+def test_exact_product_name_resolves_even_if_other_names_contain_it(sample_catalog):
+    res = check_build_compatibility(["AMD Ryzen 7 7800X3D", "ASUS TUF B650 ATX"])
+    assert res["ambiguous"] == {}
+    assert [p["id"] for p in res["parts"]] == ["MC-CPU-1", "MC-MB-1"]

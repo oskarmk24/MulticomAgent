@@ -3,6 +3,23 @@ from typing import Any, Literal, Optional, Sequence
 from pydantic import BaseModel
 from multicom_agent.db.products import Product, get_all_products
 
+CheckStatus = Literal["PASS", "FAIL", "UNVERIFIED"]
+
+# Display label per check status, shared by the Specialist report and the UI.
+CHECK_STATUS_LABEL: dict[str, str] = {"PASS": "OK", "FAIL": "FEIL", "UNVERIFIED": "IKKE VERIFISERT"}
+
+# Rule names that other modules react to.
+RULE_SOCKET = "Sokkel (CPU / Hovedkort)"
+
+# Assumed draw of everything except CPU and GPU (motherboard, RAM, drives, fans),
+# used when a build has no GPU and the PSU can only be compared with the CPU.
+SYSTEM_BASE_POWER_W = 150
+
+
+def _norm_socket(text: str) -> str:
+    return re.sub(r"\s+", "", text or "").upper()
+
+
 class CompatibilityResult(BaseModel):
     compatible: bool
     reason: str
@@ -32,30 +49,44 @@ def _find_product(query: str, category: Optional[str] = None) -> Optional[Produc
         if p.id.lower() == cleaned.lower():
             return p
 
-    # 2. Token match on product name
-    query_tokens = _normalize_tokens(cleaned)
-    matches: list[tuple[int, int, Product]] = []
+    # 2. Name match: every query token appears in the name, shortest name first
+    matches = _name_matches(cleaned, products)
+    return matches[0] if matches else None
 
+
+def _name_matches(query: str, products: list[Product]) -> list[Product]:
+    """Products whose name contains every token of the query, shortest name first.
+
+    Falls back to a plain substring search when no product matches token by token.
+    """
+    query_tokens = _normalize_tokens(query)
+    matches: list[Product] = []
     for p in products:
         name_tokens = set(_normalize_tokens(p.navn))
-        matching_count = sum(1 for t in query_tokens if t in name_tokens or any(t in nt for nt in name_tokens))
-        
-        # If all query tokens matched somewhere in the name
-        if matching_count == len(query_tokens):
-            # Prefer higher match count and shorter name length
-            matches.append((matching_count, -len(p.navn), p))
+        if all(t in name_tokens or any(t in nt for nt in name_tokens) for t in query_tokens):
+            matches.append(p)
+    if not matches:
+        lower_query = query.lower()
+        matches = [p for p in products if lower_query in p.navn.lower()]
+    return sorted(matches, key=lambda p: len(p.navn))
 
-    if matches:
-        matches.sort(key=lambda m: (m[0], m[1]), reverse=True)
-        return matches[0][2]
 
-    # 3. Fallback: Substring search in name
-    lower_query = cleaned.lower()
+def _resolve_build_part(query: str) -> tuple[Optional[Product], list[Product]]:
+    """Resolve one part for build validation without guessing.
+
+    Returns (product, []) for an exact ID, an exact name or a name that fits only one product,
+    (None, candidates) when the name fits several products, and (None, []) when nothing fits.
+    """
+    cleaned = query.strip()
+    products = get_all_products()
+    lower = cleaned.lower()
     for p in products:
-        if lower_query in p.navn.lower():
-            return p
-
-    return None
+        if p.id.lower() == lower or p.navn.lower() == lower:
+            return p, []
+    matches = _name_matches(cleaned, products)
+    if len(matches) == 1:
+        return matches[0], []
+    return None, matches
 
 def get_product_info(query: str) -> Optional[dict[str, Any]]:
     """Search for a product by exact ID or fuzzy name and return its specifications."""
@@ -90,17 +121,15 @@ def find_products(
     """Filter the product catalogue deterministically and return the cheapest hits first."""
     products = get_all_products()
 
-    def _norm(text: str) -> str:
-        return re.sub(r"\s+", "", text).upper()
-
     if category:
         products = [p for p in products if p.kategori.lower() == category.lower()]
     if max_price:
         products = [p for p in products if p.pris <= max_price]
     if socket:
-        products = [p for p in products if _norm(p.socket_type) == _norm(socket)]
+        products = [p for p in products if _norm_socket(p.socket_type) == _norm_socket(socket)]
     if in_stock_only:
-        products = [p for p in products if p.spesifikasjoner.get("lagerstatus", "På lager") == "På lager"]
+        # Unknown stock is not "in stock": only keep products the data says are available.
+        products = [p for p in products if p.spesifikasjoner.get("lagerstatus") == "På lager"]
     if query:
         tokens = _normalize_tokens(query)
         products = [p for p in products if all(t in p.navn.lower() for t in tokens)]
@@ -176,10 +205,6 @@ _FORM_FACTOR_RANK = {
 }
 
 
-def _norm_socket(text: str) -> str:
-    return re.sub(r"\s+", "", text or "").upper()
-
-
 def _split_csv_tokens(text: str) -> list[str]:
     return [part.strip() for part in (text or "").split(",") if part.strip()]
 
@@ -222,10 +247,15 @@ def _spec_number(product: Product, key: str) -> Optional[float]:
 def _check_item(
     pair: str,
     rule: str,
-    status: Literal["PASS", "FAIL", "UNVERIFIED"],
+    status: CheckStatus,
     message: str,
 ) -> dict[str, str]:
     return {"pair": pair, "rule": rule, "status": status, "message": message}
+
+
+def _missing(*fields: tuple[Product, str, Any]) -> list[str]:
+    """List "<product> mangler <field>" for every (product, field, value) whose value is empty."""
+    return [f"{prod.navn} mangler {field}" for prod, field, value in fields if value is None or value in ("", [])]
 
 
 def _unverified_missing(pair: str, rule: str, missing_parts: list[str]) -> dict[str, str]:
@@ -244,12 +274,12 @@ def _check_cpu_and_motherboard(cpu: Product, mb: Product) -> list[dict[str, str]
     cpu_sock = _norm_socket(cpu.socket_type)
     mb_sock = _norm_socket(mb.socket_type)
     if not cpu_sock or not mb_sock:
-        missing = [p for p, v in [(f"{cpu.navn} mangler socket_type", cpu_sock), (f"{mb.navn} mangler socket_type", mb_sock)] if not v]
-        checks.append(_unverified_missing(pair, "Sokkel (CPU / Hovedkort)", missing))
+        missing = _missing((cpu, "socket_type", cpu_sock), (mb, "socket_type", mb_sock))
+        checks.append(_unverified_missing(pair, RULE_SOCKET, missing))
     elif cpu_sock == mb_sock:
-        checks.append(_check_item(pair, "Sokkel (CPU / Hovedkort)", "PASS", f"Begge bruker sokkel {cpu.socket_type}."))
+        checks.append(_check_item(pair, RULE_SOCKET, "PASS", f"Begge bruker sokkel {cpu.socket_type}."))
     else:
-        checks.append(_check_item(pair, "Sokkel (CPU / Hovedkort)", "FAIL", f"Ulik sokkel: CPU har {cpu.socket_type}, hovedkort har {mb.socket_type}."))
+        checks.append(_check_item(pair, RULE_SOCKET, "FAIL", f"Ulik sokkel: CPU har {cpu.socket_type}, hovedkort har {mb.socket_type}."))
     return checks
 
 
@@ -259,7 +289,7 @@ def _check_ram_and_board(ram: Product, mb: Product) -> list[dict[str, str]]:
     ram_types = _parse_memory_types(ram)
     mb_types = _parse_memory_types(mb)
     if not ram_types or not mb_types:
-        missing = [p for p, v in [(f"{ram.navn} mangler minnetype", ram_types), (f"{mb.navn} mangler minnetype", mb_types)] if not v]
+        missing = _missing((ram, "minnetype", ram_types), (mb, "minnetype", mb_types))
         checks.append(_unverified_missing(pair, "Minnetype (RAM / Hovedkort)", missing))
     elif set(ram_types) & set(mb_types):
         shared = ", ".join(sorted(set(ram_types) & set(mb_types)))
@@ -275,7 +305,7 @@ def _check_ram_and_board(ram: Product, mb: Product) -> list[dict[str, str]]:
         else:
             checks.append(_check_item(pair, "Minnespor (RAM / Hovedkort)", "FAIL", f"RAM-settet har {int(ram_mods)} brikker, men hovedkortet har bare {int(mb_slots)} minnespor."))
     else:
-        missing = [p for p, v in [(f"{ram.navn} mangler ram_modules", ram_mods), (f"{mb.navn} mangler ram_slots", mb_slots)] if v is None]
+        missing = _missing((ram, "ram_modules", ram_mods), (mb, "ram_slots", mb_slots))
         checks.append(_unverified_missing(pair, "Minnespor (RAM / Hovedkort)", missing))
 
     ram_gb = _spec_number(ram, "ram_gb")
@@ -291,7 +321,7 @@ def _check_ram_and_cpu(ram: Product, cpu: Product) -> list[dict[str, str]]:
     ram_types = _parse_memory_types(ram)
     cpu_types = _parse_memory_types(cpu)
     if not ram_types or not cpu_types:
-        missing = [p for p, v in [(f"{ram.navn} mangler minnetype", ram_types), (f"{cpu.navn} mangler minnetype", cpu_types)] if not v]
+        missing = _missing((ram, "minnetype", ram_types), (cpu, "minnetype", cpu_types))
         return [_unverified_missing(pair, "Minnetype (RAM / CPU)", missing)]
     if set(ram_types) & set(cpu_types):
         shared = ", ".join(sorted(set(ram_types) & set(cpu_types)))
@@ -304,7 +334,7 @@ def _check_cooler_and_socket_target(cooler: Product, target: Product) -> list[di
     cooler_socks = _parse_sockets(cooler)
     target_sock = _norm_socket(target.socket_type)
     if not cooler_socks or not target_sock:
-        missing = [p for p, v in [(f"{cooler.navn} mangler socket_type", cooler_socks), (f"{target.navn} mangler socket_type", target_sock)] if not v]
+        missing = _missing((cooler, "socket_type", cooler_socks), (target, "socket_type", target_sock))
         return [_unverified_missing(pair, f"Kjølersokkel ({target.kategori})", missing)]
     if target_sock in cooler_socks:
         return [_check_item(pair, f"Kjølersokkel ({target.kategori})", "PASS", f"Kjøleren passer sokkel {target.socket_type}.")]
@@ -316,7 +346,7 @@ def _check_motherboard_and_case(mb: Product, case: Product) -> list[dict[str, st
     mb_ffs = _parse_form_factors(str(mb.spesifikasjoner.get("form_factor", "")))
     case_ffs = _parse_form_factors(str(case.spesifikasjoner.get("form_factor", "")))
     if not mb_ffs or not case_ffs:
-        missing = [p for p, v in [(f"{mb.navn} mangler form_factor", mb_ffs), (f"{case.navn} mangler form_factor", case_ffs)] if not v]
+        missing = _missing((mb, "form_factor", mb_ffs), (case, "form_factor", case_ffs))
         return [_unverified_missing(pair, "Formfaktor (Hovedkort / Kabinett)", missing)]
     mb_ff = mb_ffs[0]
     case_max_rank = max(_FORM_FACTOR_RANK.get(ff, 0) for ff in case_ffs)
@@ -336,7 +366,7 @@ def _check_dimension_limit(
     part_mm = _spec_number(part, part_key)
     case_mm = _spec_number(case, case_key)
     if part_mm is None or case_mm is None:
-        missing = [p for p, v in [(f"{part.navn} mangler {part_key}", part_mm), (f"{case.navn} mangler {case_key}", case_mm)] if v is None]
+        missing = _missing((part, part_key, part_mm), (case, case_key, case_mm))
         return [_unverified_missing(pair, rule, missing)]
     if part_mm <= case_mm:
         return [_check_item(pair, rule, "PASS", f"{part_mm:g} mm får plass i kabinettet (maks {case_mm:g} mm).")]
@@ -350,7 +380,7 @@ def _check_psu_against_parts(psu: Product, gpu: Optional[Product], cpu: Optional
         pair = f"{psu.navn} + {gpu.navn}"
         min_psu = _spec_number(gpu, "min_psu_w")
         if psu_w is None or min_psu is None:
-            missing = [p for p, v in [(f"{psu.navn} mangler watt", psu_w), (f"{gpu.navn} mangler min_psu_w", min_psu)] if v is None]
+            missing = _missing((psu, "watt", psu_w), (gpu, "min_psu_w", min_psu))
             checks.append(_unverified_missing(pair, "Strømforsyning (PSU / GPU)", missing))
         elif psu_w >= min_psu:
             checks.append(_check_item(pair, "Strømforsyning (PSU / GPU)", "PASS", f"{int(psu_w)} W oppfyller GPU-ens minimumskrav på {int(min_psu)} W."))
@@ -360,12 +390,18 @@ def _check_psu_against_parts(psu: Product, gpu: Optional[Product], cpu: Optional
         pair = f"{psu.navn} + {cpu.navn}"
         cpu_w = _spec_number(cpu, "cpu_power_w")
         if psu_w is None or cpu_w is None:
-            missing = [p for p, v in [(f"{psu.navn} mangler watt", psu_w), (f"{cpu.navn} mangler cpu_power_w", cpu_w)] if v is None]
+            missing = _missing((psu, "watt", psu_w), (cpu, "cpu_power_w", cpu_w))
             checks.append(_unverified_missing(pair, "Strømforsyning (PSU / CPU)", missing))
-        elif psu_w >= cpu_w:
-            checks.append(_check_item(pair, "Strømforsyning (PSU / CPU)", "PASS", f"{int(psu_w)} W dekker prosessorens oppgitte effektbehov ({int(cpu_w)} W)."))
         else:
-            checks.append(_check_item(pair, "Strømforsyning (PSU / CPU)", "FAIL", f"{int(psu_w)} W er lavere enn prosessorens effektbehov ({int(cpu_w)} W)."))
+            needed_w = cpu_w + SYSTEM_BASE_POWER_W
+            basis = (
+                f"prosessorens {int(cpu_w)} W pluss anslagsvis {SYSTEM_BASE_POWER_W} W for resten av "
+                f"maskinen (hovedkort, minne, lagring, vifter) = {int(needed_w)} W. Skjermkort er ikke tatt med"
+            )
+            if psu_w >= needed_w:
+                checks.append(_check_item(pair, "Strømforsyning (PSU / CPU)", "PASS", f"{int(psu_w)} W dekker {basis}."))
+            else:
+                checks.append(_check_item(pair, "Strømforsyning (PSU / CPU)", "FAIL", f"{int(psu_w)} W er for lite: behovet er {basis}."))
     return checks
 
 
@@ -393,11 +429,15 @@ def check_build_compatibility(part_queries: Sequence[str] | str) -> dict[str, An
     queries = _normalize_part_queries(part_queries)
     resolved: list[Product] = []
     not_found: list[str] = []
+    ambiguous: dict[str, list[str]] = {}
     seen_ids: set[str] = set()
 
     for q in queries:
-        prod = _find_product(q)
-        if prod is None:
+        prod, candidates = _resolve_build_part(q)
+        if candidates:
+            # Several products match: never pick one silently, ask the customer which one they mean.
+            ambiguous[q] = [f"{c.navn} ({c.id})" for c in candidates[:5]]
+        elif prod is None:
             not_found.append(q)
         elif prod.id not in seen_ids:
             seen_ids.add(prod.id)
@@ -443,9 +483,10 @@ def check_build_compatibility(part_queries: Sequence[str] | str) -> dict[str, An
     fail_count = sum(1 for c in checks if c["status"] == "FAIL")
     unverified_items = [c["message"] for c in checks if c["status"] == "UNVERIFIED"]
 
-    if not_found or fail_count > 0 or len(resolved) < 2:
-        status: Literal["COMPATIBLE", "UNVERIFIED", "INCOMPATIBLE"] = "INCOMPATIBLE"
-    elif unverified_items or not checks:
+    status: Literal["COMPATIBLE", "UNVERIFIED", "INCOMPATIBLE"]
+    if not_found or fail_count > 0 or (len(resolved) < 2 and not ambiguous):
+        status = "INCOMPATIBLE"
+    elif unverified_items or ambiguous or not checks:
         status = "UNVERIFIED"
     else:
         status = "COMPATIBLE"
@@ -458,6 +499,7 @@ def check_build_compatibility(part_queries: Sequence[str] | str) -> dict[str, An
         "total_price": total_price,
         "parts": [p.model_dump() for p in resolved],
         "not_found": not_found,
+        "ambiguous": ambiguous,
         "duplicate_categories": duplicate_categories,
         "checks": checks,
         "unverified_reasons": unverified_items,
