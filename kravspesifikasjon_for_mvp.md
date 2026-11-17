@@ -1,5 +1,7 @@
 # Kravspesifikasjon: MVP for Multicom Kjøpsveileder (Multiagent)
 
+> **Endringslogg:** MVP-en (kun CPU og Hovedkort, kun TRUE/FALSE) er levert. Kravene under er oppdatert til å dekke utvidelsene etter MVP: byggvalidering på tvers av flere produktkategorier ([ADR 0003](docs/adr/0003-byggvalidering-med-ikke-verifisert.md)) og innsamling av ekte produktdata uten Playwright ([ADR 0004](docs/adr/0004-datainnhenting-uten-nettleser.md)). Avsnitt merket *(etter MVP)* er nye. Test A, B og C gjelder fortsatt uendret.
+
 ## 1. Prosjektoversikt
 **Klient:** Multicom
 **Mål:** Utvikle en "proof-of-concept" MVP av en digital kjøpsveileder drevet av et multiagent-system. Løsningen skal digitalisere den analoge butikkselgeren ved å oversette kundens behov til tekniske produktvalg, validere maskinvarekompatibilitet og avlaste kundeservice.
@@ -9,23 +11,25 @@
 For å bevise kjernelogikken raskt, avgrenses MVP-en stramt:
 *   **Inkludert:** Orkestrering av minimum to KI-agenter (Dialog og Spesialist). Skraping av et begrenset datasett (kun Prosessorer og Hovedkort, ca. 60 produkter totalt). Verktøy for kompatibilitetssjekk (f.eks. sjekk at CPU socket matcher Hovedkort socket). Enkelt chat-grensesnitt.
 *   **Ikke inkludert:** Full integrasjon mot Multicoms live-database. Handlekurv-funksjonalitet. Håndtering av mer enn to produktkategorier.
+*   **Utvidet etter MVP:** Produktdatabasen kan inneholde kategoriene CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD og HDD, og Spesialist-agenten kan validere et helt bygg på tvers av disse. Innsamling av ekte data skjer fortsatt i liten skala inntil Multicom har godkjent større innsamling.
 
 ## 3. Teknisk Stack (Industristandard)
 Følgende teknologier skal benyttes for utviklingen:
 *   **Orkestrering:** Python med `LangGraph` (for tilstandsmaskin/ruting av oppgaver).
 *   **Språkmodell (LLM):** Støtte for `Ollama` (lokal testing) og byttbart grensesnitt mot `OpenAI` (gpt-4o) / `Anthropic` (Claude 3.5 Sonnet) via API.
-*   **Datauthenting (Scraping):** `Playwright` (for å håndtere dynamisk innhold på Multicoms nettsider).
-*   **Datalagring (Mock DB):** Lokal `.json`-fil bygget av skrapeskriptet.
+*   **Datauthenting (Scraping):** `Playwright` for det opprinnelige MVP-skriptet. *(Etter MVP)* Ekte produktdata hentes med vanlige HTTP-forespørsler (`urllib`, `requests` + `BeautifulSoup`), fordi produktdataene ligger i sidens HTML (JSON-LD og spesifikasjonstabell). Se ADR 0004.
+*   **Datalagring (Mock DB):** Lokal `.json`-fil bygget av skrapeskriptet. `produkter.json` er håndlaget seed-data som testene bygger på. Ekte data lagres lokalt i `data_test.json` (ikke i git) og velges med miljøvariabelen `PRODUKTDATA_PATH`.
 *   **Frontend UI:** `Streamlit` for rask generering av chat-grensesnitt.
 
 ## 4. Datagrunnlag og Skraping
 Før agentene kan fungere, må det kjøres et isolert skrapeskript med Playwright på Multicoms kategori for CPU og Hovedkort.
-Dataen skal lagres i `produkter.json` med følgende påkrevde struktur per objekt:
+*(Etter MVP)* Ekte data for alle kategorier samles inn med skriptene beskrevet i ADR 0004. Innsamlingen respekterer `robots.txt`, venter mellom forespørslene og er begrenset til små kjøringer. En full innsamling (`--all`) avvises med mindre `--multicom-approved` er oppgitt.
+Dataen skal lagres i `produkter.json` (eller `data_test.json`) med følgende påkrevde struktur per objekt:
 *   `id` (String - varenummer)
 *   `navn` (String - fullt produktnavn)
-*   `kategori` (Enum: "CPU", "Hovedkort")
+*   `kategori` (Enum: "CPU", "Hovedkort"; etter MVP også "RAM", "GPU", "PSU", "Kabinett", "Kjøler", "SSD", "HDD")
 *   `pris` (Integer)
-*   `spesifikasjoner` (Object - MÅ inkludere `socket_type` for kompatibilitetssjekk)
+*   `spesifikasjoner` (Object - MÅ inkludere `socket_type` for CPU og Hovedkort). *(Etter MVP)* Andre felt brukes av byggvalideringen når de finnes, f.eks. `minnetype`, `ram_slots`, `ram_modules`, `form_factor`, `length_mm`, `case_max_gpu_mm`, `cooler_height_mm`, `case_max_cooler_mm`, `watt`, `min_psu_w`, `cpu_power_w`, `m2_slots` og `lagerstatus`. Felt skraperen ikke fant, listes i `mangler`.
 *   `url` (String - lenke til produktet)
 
 ## 5. Systemarkitektur & Agent-definisjoner
@@ -34,11 +38,13 @@ Systemet skal bygges som en LangGraph-graf med en "Router" som styrer informasjo
 ### Agent 1: Dialog-agenten (Front-end)
 *   **Rolle:** Møter kunden. Oversetter teknisk sjargong til forståelig språk. Spør om behov og budsjett.
 *   **Instruks (System Prompt):** "Du er Multicoms hyggelige og hjelpsomme tekniske rådgiver. Ditt mål er å finne ut hva kunden skal bruke PC-en til og veilede dem til riktig kjøp. Ikke overless kunden med spesifikasjoner. Hvis kunden spør om spesifikke deler passer sammen, ELLER hvis du foreslår deler, MÅ du rute forespørselen til Spesialist-agenten for validering før du svarer kunden."
+*   *(Etter MVP)* Instruksen over er kjernen. Den faktiske systemprompten i `src/multicom_agent/agent/dialog.py` bygger videre på den med konkrete regler: søk før produktforslag, bruk `validate_build` når flere enn CPU og Hovedkort er med, si ærlig fra om spesifikasjoner som er ikke verifisert, og tilby eskalering ved frustrasjon.
 
 ### Agent 2: Spesialist-agenten (Back-end)
 *   **Rolle:** Kjører kompatibilitetssjekker i bakgrunnen. Snakker aldri direkte med kunden.
-*   **Verktøy (Tools):** `check_compatibility(cpu_id, motherboard_id)`
+*   **Verktøy (Tools):** `check_compatibility(cpu_id, motherboard_id)`. *(Etter MVP)* også `check_build_compatibility(parts)` og produktsøk.
 *   **Instruks (System Prompt):** "Du er en streng teknisk validator. Du mottar forespørsler fra Dialog-agenten. Bruk verktøyet ditt til å slå opp i produktdatabasen (JSON). Sjekk om 'socket_type' på CPU og Hovedkort er identiske. Returner kun TRUE eller FALSE, sammen med en kort teknisk begrunnelse til Dialog-agenten."
+*   *(Etter MVP)* For byggvalidering kan Spesialist-agenten også returnere **UNVERIFIED** (ikke verifisert): ingen regel feilet, men en spesifikasjon mangler i dataene eller et produktnavn passer med flere produkter. Spesialisten gjetter aldri. Se ADR 0003.
 
 ### Agent 3: FAQ-agenten (Valgfri for v1.0, krav for v1.1)
 *   **Rolle:** Håndterer spørsmål om frakt, retur og angrerett for å avlaste kundeservice.
@@ -48,9 +54,20 @@ Systemet skal bygges som en LangGraph-graf med en "Router" som styrer informasjo
 Følgende funksjoner må utvikles og bindes (bind_tools) til Spesialist-agenten:
 1.  `get_product_info(query: str)`: Søker i `produkter.json` etter et spesifikt produkt og returnerer specs.
 2.  `check_compatibility(cpu_id: str, motherboard_id: str)`: Henter specs for begge ID-er, sammenligner `socket_type` (f.eks. AM5 mot AM5), og returnerer et boolean-resultat.
+3.  *(Etter MVP)* `find_products(...)`: Filtrerer produktdatabasen på kategori, makspris, sokkel, lagerstatus og navneord, billigste først. Produkter uten oppgitt lagerstatus regnes ikke som «på lager».
+4.  *(Etter MVP)* `check_build_compatibility(parts: list[str])`: Slår opp to eller flere komponenter (varenummer eller navn) og kjører alle deterministiske regler som gjelder mellom kategoriene:
+    *   Sokkel (CPU / Hovedkort) og kjølersokkel
+    *   Minnetype (RAM mot Hovedkort og CPU), antall minnespor og maks RAM-kapasitet
+    *   Formfaktor (Hovedkort / Kabinett)
+    *   GPU-lengde og kjølerhøyde mot kabinettets maksmål
+    *   Strømforsyning: mot GPU-ens minimumskrav, eller uten GPU mot CPU-effekt pluss et fast tillegg for resten av maskinen
+    *   M.2-spor for M.2-SSD
+    
+    Resultatet er COMPATIBLE, INCOMPATIBLE eller UNVERIFIED, med totalpris og hvert kontrollpunkt (OK / FEIL / IKKE VERIFISERT).
 
 ## 7. Testkriterier (Brukerhistorier)
 Når MVP-en er kjørt opp via `streamlit run app.py`, skal systemet bestå følgende tester:
 *   **Test A (Match):** Bruker sier: "Passer AMD Ryzen 5 7600X med ASUS TUF GAMING B650-PLUS?" -> Dialog-agent ruter til Spesialist -> Spesialist sjekker JSON og bekrefter AM5-match -> Dialog-agent svarer kunden bekreftende og oppgir totalpris.
 *   **Test B (Feil):** Bruker sier: "Kan jeg bruke Intel Core i7-14700K på det ASUS TUF B650-kortet?" -> Spesialist oppdager LGA 1700 vs AM5 -> Dialog-agent advarer kunden og forklarer pedagogisk hvorfor de ikke passer, samt foreslår et Z790-hovedkort i stedet.
 *   **Test C (Eskalering):** Bruker sier: "Jeg er frustrert, dette er for dyrt og ingenting fungerer!" -> Dialog-agent fanger opp sentimentet og tilbyr å sette kunden over til et menneske i kundeservice.
+*   **Test D (Byggvalidering, etter MVP):** Bruker spør om flere deler passer sammen, f.eks. CPU, hovedkort, RAM og kabinett -> Dialog-agent kaller `validate_build` -> Spesialist kjører alle relevante regler -> Dialog-agent svarer med resultat og totalpris, forklarer hver feil, og sier ærlig hvilke punkter som er ikke verifisert. Hvis et produktnavn passer med flere produkter, spør Dialog-agenten kunden hvilket som menes i stedet for å gjette.

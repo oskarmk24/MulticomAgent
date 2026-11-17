@@ -6,7 +6,10 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 
 - **Requirements & MVP Scope**: [kravspesifikasjon_for_mvp.md](kravspesifikasjon_for_mvp.md) - defines architecture, categories (CPU, Motherboard), and acceptance tests A, B, and C.
 - **Domain Language & Banned Terms**: [GLOSSARY.md](GLOSSARY.md) - canonical domain terms. Avoid terms are enforced by `python scripts/check_glossary.py`.
-- **Architectural Decisions**: [docs/adr/0001-deterministic-socket-validation.md](docs/adr/0001-deterministic-socket-validation.md) - why hardware validation is 100% deterministic Python logic.
+- **Architectural Decisions**: [docs/adr/](docs/adr/)
+  - [0001](docs/adr/0001-deterministic-socket-validation.md) - why hardware validation is 100% deterministic Python logic.
+  - [0003](docs/adr/0003-byggvalidering-med-ikke-verifisert.md) - build validation across categories, and the third outcome "ikke verifisert" instead of guessing.
+  - [0004](docs/adr/0004-datainnhenting-uten-nettleser.md) - why real product data is collected with plain HTTP instead of Playwright, and the small-scale limits.
 - **Issues & Backlog**: [.scratch/mvp-kjopsveileder/issues/](.scratch/mvp-kjopsveileder/issues/) - tracer-bullet tickets.
 
 ## Commands

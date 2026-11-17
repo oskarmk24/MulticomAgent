@@ -13,7 +13,7 @@ Den interne valideringsagenten som utfører oppslag og maskinvarevalidering i ba
 _Avoid_: Backend-bot, kontrollør, tekniker-agent
 
 **Kompatibilitet**:
-Hvorvidt to eller flere maskinvarekomponenter fysisk og funksjonelt passer sammen, i MVP-en definert ved matchende socket-type.
+Hvorvidt to eller flere maskinvarekomponenter fysisk og funksjonelt passer sammen, avgjort av faste regler som socket-type, minnetype, mål og effekt.
 _Avoid_: Støtte, match, kompatibilitetsgrad
 
 **Socket-type**:
@@ -29,8 +29,24 @@ Handlingen der samtalen flagges for manuell oppfølging og kunden tilbys overfø
 _Avoid_: Avbrytelse, feilhåndtering, overføring
 
 **Valideringsforespørsel**:
-En intern henvendelse fra Dialog-agenten til Spesialist-agenten via et verktøykall for å sjekke om to spesifikke komponenter passer sammen.
+En intern henvendelse fra Dialog-agenten til Spesialist-agenten via et verktøykall for å sjekke om to eller flere spesifikke komponenter passer sammen.
 _Avoid_: Kompatibilitetsordre, backend-kall, sjekk-request
+
+**Bygg**:
+Et sett komponenter fra ulike produktkategorier som kunden vurderer å kjøpe sammen til én PC.
+_Avoid_: PC-pakke, oppsett, sammensetning
+
+**Byggvalidering**:
+Validering av kompatibilitet mellom alle komponentene i et bygg, ikke bare CPU og hovedkort.
+_Avoid_: Helhetssjekk, systemsjekk
+
+**Kontrollpunkt**:
+Én kompatibilitetsregel brukt på to komponenter i et bygg, med utfallet OK, FEIL eller ikke verifisert.
+_Avoid_: Sjekkpunkt, delsjekk
+
+**Ikke verifisert**:
+Utfallet når ingen regel feiler, men kompatibiliteten ikke kan bekreftes fordi en spesifikasjon mangler eller et produkt ikke kan identifiseres entydig.
+_Avoid_: Delvis kompatibel, antatt kompatibel, sannsynligvis OK
 
 **FAQ-agent**:
 Den interne oppslagsagenten som besvarer spørsmål om frakt, retur og kjøpsbetingelser basert på et isolert vilkårsdokument.
