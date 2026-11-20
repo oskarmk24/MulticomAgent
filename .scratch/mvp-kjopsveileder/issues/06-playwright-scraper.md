@@ -11,3 +11,5 @@
 - [x] Ekstraherer ID (varenummer), navn, pris, URL og spesifikasjoner (inkludert `socket_type`).
 - [x] Validerer at uhentet data følger standardformatet før det skrives til eller flettes inn i `produkter.json`.
 - [x] Inkluderer feilhåndtering ved nettverksavbrudd eller manglende felter.
+
+> **Merk:** Skriptet er fjernet. Ekte data for alle kategorier hentes nå med én HTTP-basert skraper, se 08 og ADR 0004.

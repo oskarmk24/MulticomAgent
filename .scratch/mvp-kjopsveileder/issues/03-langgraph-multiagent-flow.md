@@ -8,6 +8,6 @@
 
 - [x] Modellagnostisk LLM-initialisering med støtte for Ollama, OpenAI og Anthropic via `.env`.
 - [x] Typet `AgentState` som ivaretar meldingshistorikk, valideringsflagg og strukturerte resultater.
-- [x] Dialog-agent med systemprompt som spesifisert i kravspesifikasjonen, som kaller Spesialist-agenten når kompatibilitet skal sjekkes.
+- [x] Dialog-agent med systemprompt som spesifisert i kravspesifikasjonen, som kaller Spesialist-agenten når kompatibilitet skal sjekkes. *(Senere utvidet med flere regler for søk, byggvalidering og ikke verifiserte spesifikasjoner, se 07.)*
 - [x] Spesialist-agent som kaller `check_compatibility` og returnerer et formelt valideringsresultat tilbake til Dialog-agenten.
 - [x] Automatisert testsuite i `tests/test_acceptance.py` som verifiserer Test A (Match: Ryzen 5 7600X + ASUS TUF B650) og Test B (Mismatch: i7-14700K + B650).

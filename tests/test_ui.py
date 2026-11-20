@@ -38,3 +38,15 @@ def test_streamlit_app_quick_test_button_populates_prompt():
     assert not at.exception
     # Should have processed and added message
     assert len(at.chat_message) >= 2
+
+def test_escalation_is_honest_about_being_a_demo():
+    at = AppTest.from_file(APP_PATH, default_timeout=10)
+    at.session_state["escalated"] = True
+    at.run()
+    btn = next((b for b in at.button if "Overfør til kundeservice" in b.label), None)
+    assert btn is not None
+    btn.click().run()
+    assert not at.exception
+    shown = " ".join(e.value for e in [*at.info, *at.success, *at.warning])
+    assert "ikke koblet til Multicoms kundeservice" in shown
+    assert "MC-88291" not in shown and "Sak #" not in shown
