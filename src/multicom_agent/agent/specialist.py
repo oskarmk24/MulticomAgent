@@ -42,26 +42,38 @@ def _format_product_specs(specs: dict[str, Any]) -> str:
     return " | ".join(parts) if parts else "Ingen tekniske mål oppgitt"
 
 
+# Products shown to the Dialog-agent per search. Enough to choose from, small enough for a local model.
+SEARCH_RESULTS_SHOWN = 8
+
+
+def _as_price(value: Any) -> Optional[int]:
+    """A price the model sent as int, float or text ("3000"), or None if it is missing or not a number."""
+    try:
+        return int(float(value)) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def specialist_search(
     category: Optional[str] = None,
     max_price: Optional[Any] = None,
     socket: Optional[str] = None,
     in_stock_only: Any = False,
     query: Optional[str] = None,
+    min_price: Optional[Any] = None,
     **_ignored: Any,
 ) -> str:
     """Run a deterministic catalogue search and format the hits for the Dialog-agent."""
-    try:
-        price_limit = int(float(max_price)) if max_price not in (None, "") else None
-    except (TypeError, ValueError):
-        price_limit = None
+    price_limit = _as_price(max_price)
     stock_only = str(in_stock_only).lower() in ("true", "1", "yes", "ja")
 
     filters = dict(
         category=category or None,
         max_price=price_limit,
+        min_price=_as_price(min_price),
         socket=socket or None,
         in_stock_only=stock_only,
+        limit=None,
     )
     hits = find_products(**filters, query=query or None)
     note = ""
@@ -73,8 +85,13 @@ def specialist_search(
     if not hits:
         return "SØKERESULTAT: Ingen produkter funnet med disse kriteriene."
 
-    lines = [f"SØKERESULTAT: {len(hits)} produkter (billigste først). Anbefal kun fra denne listen.{note}"]
-    for p in hits:
+    shown = hits[:SEARCH_RESULTS_SHOWN]
+    order = "dyreste innenfor budsjettet først" if price_limit else "billigste først"
+    lines = [
+        f"SØKERESULTAT: viser {len(shown)} av {len(hits)} treff ({order}). "
+        f"Anbefal kun fra denne listen.{note}"
+    ]
+    for p in shown:
         specs = p["spesifikasjoner"]
         spec_summary = _format_product_specs(specs)
         line = (

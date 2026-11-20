@@ -17,6 +17,7 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 - Run UI: `streamlit run app.py`
 - Run Tests: `pytest tests/` (uses fake models; proves the wiring, not the model's behaviour)
 - Run Scenario Evals against a real model: `python scripts/eval_scenarios.py --runs 3` (Ollama by default; `--provider anthropic` costs money). Not in CI.
+- Run every scenario (incl. multi-part build D and price range G) before real data exists: `PRODUKTDATA_PATH=tests/fixtures/eval_katalog.json python scripts/eval_scenarios.py --runs 3`. The catalogue is made-up products shaped like the scraper's output; it keeps the `produkter.json` products unchanged.
 - Run Glossary Linter: `python scripts/check_glossary.py`
 - Collect real product data (small scale, all part types): `cd tools/multicom_scraper && python scraper.py && python export_produkter.py`. This is the only scraper; see [tools/multicom_scraper/README.md](tools/multicom_scraper/README.md).
 - Run Scraper Tests (offline): `cd tools/multicom_scraper && pytest`

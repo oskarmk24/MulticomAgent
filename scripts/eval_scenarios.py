@@ -51,6 +51,8 @@ def main(argv=None):
             runs.append(run)
             mark = "OK  " if run.passed else "FEIL"
             detail = run.error or "; ".join(run.failures)
+            if run.price_guard:
+                detail = f"[priskontroll: {run.price_guard}] {detail}"
             print(f"  {scenario.id}{i + 1} {mark} {run.seconds:5.1f}s {detail}")
         passed = sum(r.passed for r in runs)
         rate = passed / len(runs) if runs else 0.0
@@ -68,7 +70,8 @@ def main(argv=None):
             "runs": [
                 {"passed": r.passed, "seconds": round(r.seconds, 1), "failures": r.failures, "error": r.error,
                  "tool_calls": r.tool_calls, "reply": r.reply,
-                 "status": (r.validation or {}).get("status"), "escalated": r.escalated}
+                 "status": (r.validation or {}).get("status"), "escalated": r.escalated,
+                 "price_guard": r.price_guard}
                 for r in runs
             ],
         })

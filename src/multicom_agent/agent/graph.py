@@ -14,7 +14,14 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
 from langgraph.checkpoint.memory import MemorySaver
 
-from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS
+from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS, remove_emojis_from_content
+from multicom_agent.agent.guards import (
+    PRICE_FALLBACK_REPLY,
+    PRICE_RETRY_NOTE,
+    invented_prices,
+    price_sources,
+    text_of,
+)
 from multicom_agent.agent.specialist import specialist_search, specialist_validate_build
 from multicom_agent.agent.llm import get_chat_model
 from multicom_agent.agent.sentiment import analyze_sentiment
@@ -24,6 +31,8 @@ class AgentState(TypedDict):
     last_validation: Optional[dict[str, Any]]
     escalated: bool
     escalation_reason: Optional[str]
+    # Set when the price check had to act on the latest reply: "retried" or "fallback"
+    price_guard: Optional[str]
 
 
 def create_agent_graph(
@@ -65,12 +74,37 @@ def create_agent_graph(
                     "Følg regel 6: vis empati og tilby å sette kunden over til et menneske i kundeservice."
                 ))
 
-        response = model_with_tools.invoke(messages)
+        def ask_model(prompt_messages: list[BaseMessage]) -> BaseMessage:
+            reply = model_with_tools.invoke(prompt_messages)
+            # The prompt says no emojis; this makes sure, whatever the model writes.
+            if isinstance(reply, AIMessage):
+                reply = reply.model_copy(update={"content": remove_emojis_from_content(reply.content)})
+            return reply
+
+        def invented(reply: BaseMessage) -> list[int]:
+            """Prices in a final reply that neither the Spesialist nor the customer gave."""
+            if not isinstance(reply, AIMessage) or reply.tool_calls:
+                return []
+            return invented_prices(text_of(reply.content), price_sources(messages))
+
+        response = ask_model(messages)
+        price_guard = None
+        prices = invented(response)
+        if prices:
+            # One retry with the problem spelled out, then a safe fallback instead of a wrong price.
+            retry_note = PRICE_RETRY_NOTE.format(prices=", ".join(str(p) for p in prices))
+            retry_messages = [SystemMessage(content=f"{messages[0].content}\n\n{retry_note}")] + messages[1:]
+            response = ask_model(retry_messages)
+            price_guard = "retried"
+            if invented(response):
+                response = AIMessage(content=PRICE_FALLBACK_REPLY)
+                price_guard = "fallback"
 
         return {
             "messages": [response],
             "escalated": escalated,
             "escalation_reason": escalation_reason,
+            "price_guard": price_guard,
         }
 
     def specialist_node(state: AgentState) -> dict[str, Any]:

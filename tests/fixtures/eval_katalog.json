@@ -1,0 +1,708 @@
+[
+  {
+    "id": "MC-CPU-001",
+    "navn": "AMD Ryzen 5 7600X Prosessor",
+    "kategori": "CPU",
+    "pris": 2790,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "cpu_power_w": 105,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-001"
+  },
+  {
+    "id": "MC-CPU-002",
+    "navn": "AMD Ryzen 7 7800X3D Prosessor",
+    "kategori": "CPU",
+    "pris": 4990,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "cpu_power_w": 120,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-002"
+  },
+  {
+    "id": "MC-CPU-003",
+    "navn": "AMD Ryzen 9 7950X Prosessor",
+    "kategori": "CPU",
+    "pris": 6890,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "cpu_power_w": 170,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-003"
+  },
+  {
+    "id": "MC-CPU-004",
+    "navn": "AMD Ryzen 5 5600X Prosessor",
+    "kategori": "CPU",
+    "pris": 1590,
+    "spesifikasjoner": {
+      "socket_type": "AM4",
+      "minnetype": "DDR4",
+      "cpu_power_w": 65,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-004"
+  },
+  {
+    "id": "MC-CPU-005",
+    "navn": "AMD Ryzen 7 5700X3D Prosessor",
+    "kategori": "CPU",
+    "pris": 2490,
+    "spesifikasjoner": {
+      "socket_type": "AM4",
+      "minnetype": "DDR4",
+      "cpu_power_w": 105,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-005"
+  },
+  {
+    "id": "MC-CPU-006",
+    "navn": "Intel Core i5-14600K Prosessor",
+    "kategori": "CPU",
+    "pris": 3690,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR4, DDR5",
+      "cpu_power_w": 125,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-006"
+  },
+  {
+    "id": "MC-CPU-007",
+    "navn": "Intel Core i7-14700K Prosessor",
+    "kategori": "CPU",
+    "pris": 4890,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR4, DDR5",
+      "cpu_power_w": 125,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-007"
+  },
+  {
+    "id": "MC-CPU-008",
+    "navn": "Intel Core i9-14900K Prosessor",
+    "kategori": "CPU",
+    "pris": 6990,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR4, DDR5",
+      "cpu_power_w": 125,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-008"
+  },
+  {
+    "id": "MC-CPU-009",
+    "navn": "Intel Core i5-13400F Prosessor",
+    "kategori": "CPU",
+    "pris": 2290,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR4, DDR5",
+      "cpu_power_w": 65,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-009"
+  },
+  {
+    "id": "MC-CPU-010",
+    "navn": "Intel Core Ultra 7 265K Prosessor",
+    "kategori": "CPU",
+    "pris": 4790,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1851",
+      "minnetype": "DDR5",
+      "cpu_power_w": 125,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CPU-010"
+  },
+  {
+    "id": "MC-MB-001",
+    "navn": "ASUS TUF GAMING B650-PLUS Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 2390,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-001"
+  },
+  {
+    "id": "MC-MB-002",
+    "navn": "MSI MAG B650 TOMAHAWK WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 2590,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-002"
+  },
+  {
+    "id": "MC-MB-003",
+    "navn": "ASUS ROG STRIX X670E-E GAMING WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 5990,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-003"
+  },
+  {
+    "id": "MC-MB-004",
+    "navn": "GIGABYTE B650 AORUS ELITE AX Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 2490,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-004"
+  },
+  {
+    "id": "MC-MB-005",
+    "navn": "ASUS ROG STRIX B550-F GAMING Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 1890,
+    "spesifikasjoner": {
+      "socket_type": "AM4",
+      "minnetype": "DDR4",
+      "ram_slots": 4,
+      "max_ram_gb": 128,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-005"
+  },
+  {
+    "id": "MC-MB-006",
+    "navn": "MSI B550-A PRO Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 1390,
+    "spesifikasjoner": {
+      "socket_type": "AM4",
+      "minnetype": "DDR4",
+      "ram_slots": 4,
+      "max_ram_gb": 128,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-006"
+  },
+  {
+    "id": "MC-MB-007",
+    "navn": "ASUS TUF GAMING Z790-PLUS WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 3190,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-007"
+  },
+  {
+    "id": "MC-MB-008",
+    "navn": "MSI PRO Z790-P WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 2490,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-008"
+  },
+  {
+    "id": "MC-MB-009",
+    "navn": "ASUS ROG MAXIMUS Z790 HERO Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 7490,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-009"
+  },
+  {
+    "id": "MC-MB-010",
+    "navn": "ASUS PRIME Z890-P WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 3290,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1851",
+      "minnetype": "DDR5",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "form_factor": "ATX",
+      "m2_slots": 3,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-MB-010"
+  },
+  {
+    "id": "MC-RAM-001",
+    "navn": "Kingston FURY Beast - DDR5 - sett - 32 GB: 2 x 16 GB - DIMM 288-pin - 6000 MHz - CL30",
+    "kategori": "RAM",
+    "pris": 1290,
+    "spesifikasjoner": {
+      "minnetype": "DDR5",
+      "ram_gb": 32,
+      "ram_modules": 2,
+      "ram_speed_mts": 6000,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-RAM-001"
+  },
+  {
+    "id": "MC-RAM-002",
+    "navn": "Corsair Vengeance - DDR5 - sett - 64 GB: 2 x 32 GB - DIMM 288-pin - 6000 MHz - CL30",
+    "kategori": "RAM",
+    "pris": 2490,
+    "spesifikasjoner": {
+      "minnetype": "DDR5",
+      "ram_gb": 64,
+      "ram_modules": 2,
+      "ram_speed_mts": 6000,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-RAM-002"
+  },
+  {
+    "id": "MC-RAM-003",
+    "navn": "Kingston FURY Beast - DDR4 - sett - 16 GB: 2 x 8 GB - DIMM 288-pin - 3200 MHz - CL16",
+    "kategori": "RAM",
+    "pris": 590,
+    "spesifikasjoner": {
+      "minnetype": "DDR4",
+      "ram_gb": 16,
+      "ram_modules": 2,
+      "ram_speed_mts": 3200,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-RAM-003"
+  },
+  {
+    "id": "MC-RAM-004",
+    "navn": "G.Skill Trident Z5 RGB - DDR5 - sett - 96 GB: 4 x 24 GB - DIMM 288-pin - 6400 MHz",
+    "kategori": "RAM",
+    "pris": 4290,
+    "spesifikasjoner": {
+      "minnetype": "DDR5",
+      "ram_gb": 96,
+      "ram_modules": 4,
+      "ram_speed_mts": 6400,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-RAM-004"
+  },
+  {
+    "id": "MC-GPU-001",
+    "navn": "ASUS Dual GeForce RTX 4060 OC 8GB",
+    "kategori": "GPU",
+    "pris": 3490,
+    "spesifikasjoner": {
+      "length_mm": 227,
+      "min_psu_w": 550,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-GPU-001"
+  },
+  {
+    "id": "MC-GPU-002",
+    "navn": "Gigabyte GeForce RTX 4060 Ti EAGLE 8GB",
+    "kategori": "GPU",
+    "pris": 4490,
+    "spesifikasjoner": {
+      "length_mm": 272,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [
+        "min_psu_w"
+      ],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-GPU-002"
+  },
+  {
+    "id": "MC-GPU-003",
+    "navn": "Sapphire PULSE Radeon RX 7800 XT 16GB",
+    "kategori": "GPU",
+    "pris": 5990,
+    "spesifikasjoner": {
+      "length_mm": 280,
+      "min_psu_w": 700,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-GPU-003"
+  },
+  {
+    "id": "MC-GPU-004",
+    "navn": "MSI GeForce RTX 4070 SUPER VENTUS 2X OC 12GB",
+    "kategori": "GPU",
+    "pris": 6990,
+    "spesifikasjoner": {
+      "length_mm": 242,
+      "min_psu_w": 650,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-GPU-004"
+  },
+  {
+    "id": "MC-GPU-005",
+    "navn": "ASUS ROG Strix GeForce RTX 4080 SUPER OC 16GB",
+    "kategori": "GPU",
+    "pris": 13990,
+    "spesifikasjoner": {
+      "length_mm": 357.6,
+      "min_psu_w": 850,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-GPU-005"
+  },
+  {
+    "id": "MC-GPU-006",
+    "navn": "XFX Speedster SWFT 210 Radeon RX 7600 8GB",
+    "kategori": "GPU",
+    "pris": 2990,
+    "spesifikasjoner": {
+      "length_mm": 240,
+      "min_psu_w": 550,
+      "lagerstatus": "Ikke på lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-GPU-006"
+  },
+  {
+    "id": "MC-PSU-001",
+    "navn": "be quiet! System Power 10 550W",
+    "kategori": "PSU",
+    "pris": 690,
+    "spesifikasjoner": {
+      "watt": 550,
+      "lagerstatus": "Ikke på lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-PSU-001"
+  },
+  {
+    "id": "MC-PSU-002",
+    "navn": "Corsair RM750e 750W ATX 3.0",
+    "kategori": "PSU",
+    "pris": 1190,
+    "spesifikasjoner": {
+      "watt": 750,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-PSU-002"
+  },
+  {
+    "id": "MC-PSU-003",
+    "navn": "Seasonic FOCUS GX-850 850W",
+    "kategori": "PSU",
+    "pris": 1690,
+    "spesifikasjoner": {
+      "watt": 850,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-PSU-003"
+  },
+  {
+    "id": "MC-CASE-001",
+    "navn": "Fractal Design North - midi tower - ATX",
+    "kategori": "Kabinett",
+    "pris": 1590,
+    "spesifikasjoner": {
+      "form_factor": "ATX",
+      "case_max_gpu_mm": 355,
+      "case_max_cooler_mm": 170,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CASE-001"
+  },
+  {
+    "id": "MC-CASE-002",
+    "navn": "NZXT H5 Flow - midi tower - ATX",
+    "kategori": "Kabinett",
+    "pris": 1090,
+    "spesifikasjoner": {
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": false,
+      "mangler": [
+        "form_factor",
+        "case_max_gpu_mm",
+        "case_max_cooler_mm"
+      ],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CASE-002"
+  },
+  {
+    "id": "MC-CASE-003",
+    "navn": "Cooler Master MasterBox Q300L - mini tower - micro-ATX",
+    "kategori": "Kabinett",
+    "pris": 690,
+    "spesifikasjoner": {
+      "form_factor": "Micro-ATX",
+      "case_max_gpu_mm": 360,
+      "case_max_cooler_mm": 159,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-CASE-003"
+  },
+  {
+    "id": "MC-COOL-001",
+    "navn": "Noctua NH-D15 chromax.black",
+    "kategori": "Kjøler",
+    "pris": 1490,
+    "spesifikasjoner": {
+      "socket_type": "AM5, AM4, LGA 1700, LGA 1851",
+      "cooler_height_mm": 165,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-COOL-001"
+  },
+  {
+    "id": "MC-COOL-002",
+    "navn": "be quiet! Pure Rock 2",
+    "kategori": "Kjøler",
+    "pris": 499,
+    "spesifikasjoner": {
+      "socket_type": "AM5, AM4, LGA 1700",
+      "cooler_height_mm": 155,
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-COOL-002"
+  },
+  {
+    "id": "MC-COOL-003",
+    "navn": "Arctic Liquid Freezer III 360",
+    "kategori": "Kjøler",
+    "pris": 1190,
+    "spesifikasjoner": {
+      "socket_type": "AM5, AM4, LGA 1700, LGA 1851",
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [
+        "cooler_height_mm"
+      ],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-COOL-003"
+  },
+  {
+    "id": "MC-SSD-001",
+    "navn": "Samsung 990 PRO - SSD - 2 TB - PCIe 4.0 x4 NVMe - M.2 2280",
+    "kategori": "SSD",
+    "pris": 2190,
+    "spesifikasjoner": {
+      "m2_size": 2280,
+      "interface": "PCI Express 4.0",
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-SSD-001"
+  },
+  {
+    "id": "MC-SSD-002",
+    "navn": "WD_BLACK SN850X - SSD - 1 TB - PCIe 4.0 x4 NVMe - M.2 2280",
+    "kategori": "SSD",
+    "pris": 1090,
+    "spesifikasjoner": {
+      "m2_size": 2280,
+      "interface": "PCI Express 4.0",
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-SSD-002"
+  },
+  {
+    "id": "MC-SSD-003",
+    "navn": "Crucial MX500 - SSD - 1 TB - SATA 6Gb/s - 2.5\"",
+    "kategori": "SSD",
+    "pris": 790,
+    "spesifikasjoner": {
+      "interface": "SATA",
+      "drive_size": "2.5\"",
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-SSD-003"
+  },
+  {
+    "id": "MC-HDD-001",
+    "navn": "Seagate BarraCuda - harddisk - 2 TB - SATA 6Gb/s - 3.5\"",
+    "kategori": "HDD",
+    "pris": 690,
+    "spesifikasjoner": {
+      "interface": "SATA",
+      "drive_size": "3.5\"",
+      "lagerstatus": "På lager",
+      "har_spesifikasjoner": true,
+      "mangler": [],
+      "data_hentet": "2026-11-20"
+    },
+    "url": "https://example.invalid/eval/MC-HDD-001"
+  }
+]

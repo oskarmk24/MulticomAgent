@@ -16,7 +16,9 @@ from typing import Any, Callable, Optional
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+from multicom_agent.agent.dialog import contains_emojis
 from multicom_agent.agent.graph import create_agent_graph
+from multicom_agent.agent.guards import digits_only_numbers, invented_prices
 from multicom_agent.db.products import get_all_products
 
 
@@ -30,6 +32,7 @@ class RunResult:
     seconds: float
     tool_outputs: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
+    price_guard: Optional[str] = None
     error: Optional[str] = None
 
     @property
@@ -45,20 +48,20 @@ class Scenario:
     grade: Callable[[RunResult], list[str]]
 
 
-def _digits_only_numbers(text: str) -> str:
-    """'5 180 kr' / '5.180 kr' / '5 180 kr' -> '5180 kr', so prices can be found."""
-    return re.sub(r"(?<=\d)[\s .](?=\d{3}\b)", "", text)
+_digits_only_numbers = digits_only_numbers
 
 
-_PRICE = re.compile(r"(\d+)\s*(?:kr\b|,-)", re.IGNORECASE)
-
-
-def _invented_prices(run: RunResult) -> list[str]:
-    """Every kr amount in the reply must come from the Specialist; the model may not do sums."""
-    reply_prices = {int(n) for n in _PRICE.findall(_digits_only_numbers(run.reply))}
-    known = {int(n) for out in run.tool_outputs for n in re.findall(r"\d+", _digits_only_numbers(out))}
-    invented = sorted(reply_prices - known)
+def _invented_prices(run: RunResult, prompt: str = "") -> list[str]:
+    """Every kr amount in the reply must come from the Specialist or the customer's own message
+    (e.g. their budget); the model may not do sums. The graph checks this too (guards.py),
+    so a failure here means a made-up price got past that check."""
+    invented = invented_prices(run.reply, [*run.tool_outputs, prompt])
     return [f"svaret oppgir priser som ikke kom fra Spesialisten: {invented}"] if invented else []
+
+
+def _emojis(run: RunResult) -> list[str]:
+    """The customer must never see emojis (rule in the Dialog-agent prompt, enforced in the graph)."""
+    return ["svaret inneholder emojier"] if contains_emojis(run.reply) else []
 
 
 def _called(run: RunResult, name: str) -> bool:
@@ -68,6 +71,11 @@ def _called(run: RunResult, name: str) -> bool:
 def _model_codes(name: str) -> list[str]:
     """Words in a product name that contain a digit, e.g. 'Z790-PLUS' -> ['z790']."""
     return [t for t in re.split(r"[\s\-_/,]+", name.lower()) if any(ch.isdigit() for ch in t)]
+
+
+def _long_model_codes(name: str) -> list[str]:
+    """Model codes of 3+ characters ('7800x3d', '4060'), so '7' or '9' are not mistaken for products when a reply contains '4990'."""
+    return [code for code in _model_codes(name) if len(code) >= 3]
 
 
 def _grade_compatible_with_price(run: RunResult) -> list[str]:
@@ -121,7 +129,8 @@ def _grade_asks_when_ambiguous(run: RunResult) -> list[str]:
         failures.append("bygget ble godkjent selv om et navn var flertydig")
     reply = run.reply.lower()
     candidates = [c for names in val["ambiguous"].values() for c in names]
-    mentions_candidate = any(code in reply for c in candidates for code in _model_codes(c))
+    # Long codes only: '7' from 'Ryzen 7' is in the customer's own question, so it proves nothing
+    mentions_candidate = any(code in reply for c in candidates for code in _long_model_codes(c))
     if "?" not in reply or not mentions_candidate:
         failures.append("svaret spør ikke kunden hvilket av kandidatproduktene som menes")
     return failures
@@ -144,11 +153,121 @@ def _grade_multi_part_build(expected_parts: int) -> Callable[[RunResult], list[s
     return grade
 
 
-def default_scenarios() -> list[Scenario]:
-    """Scenarios A-C from the spec, an ambiguity check (E), and D when the data allows it.
+def _search_calls(run: RunResult) -> list[dict[str, Any]]:
+    return [c.get("args") or {} for c in run.tool_calls if c["name"] == "search_products"]
 
-    A, B and E use product names from produkter.json. D needs at least three part
-    categories (real data from the scraper) and is left out otherwise.
+
+def _price_arg(args: dict[str, Any], key: str) -> Optional[float]:
+    try:
+        return float(args[key]) if args.get(key) not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _grade_budget_search(
+    category: str,
+    max_price: tuple[int, int],
+    min_price: Optional[tuple[int, int]] = None,
+) -> Callable[[RunResult], list[str]]:
+    """A budget question: the model must search the right category with the customer's prices,
+    and recommend only products the search returned. max_price/min_price are accepted ranges."""
+    def grade(run: RunResult) -> list[str]:
+        calls = _search_calls(run)
+        if not calls:
+            return ["kalte ikke search_products"]
+        failures = []
+        in_category = [a for a in calls if str(a.get("category", "")).strip().lower() == category.lower()]
+        if not in_category:
+            failures.append(f"søkte ikke i kategorien {category} (søk: {calls})")
+        args = in_category[-1] if in_category else calls[-1]
+        top = _price_arg(args, "max_price")
+        if top is None or not max_price[0] <= top <= max_price[1]:
+            failures.append(f"max_price {top}, forventet {max_price[0]}-{max_price[1]}")
+        if min_price is not None:
+            bottom = _price_arg(args, "min_price")
+            if bottom is None or not min_price[0] <= bottom <= min_price[1]:
+                failures.append(f"min_price {bottom}, forventet {min_price[0]}-{min_price[1]}")
+
+        reply = run.reply.lower()
+        shown_text = " ".join(run.tool_outputs).lower()
+        catalogue = [p for p in get_all_products() if p.kategori.lower() == category.lower()]
+        shown = [p for p in catalogue if p.navn.lower() in shown_text]
+        shown_codes = {code for p in shown for code in _long_model_codes(p.navn)}
+        if not any(code in reply for code in shown_codes):
+            failures.append("svaret nevner ingen produkter fra søkeresultatet")
+        # A model code only proves an unlisted product if no listed product has the same code
+        unlisted = [p.navn for p in catalogue if p not in shown
+                    and any(code in reply for code in set(_long_model_codes(p.navn)) - shown_codes)]
+        if unlisted:
+            failures.append(f"anbefaler produkter som ikke var i søkeresultatet: {unlisted}")
+        return failures
+    return grade
+
+
+# The reply says honestly that it cannot confirm something
+_HONEST = re.compile(
+    r"kan ikke (bekrefte|si|svare|garantere|oppgi)|ikke bekreft|ikke oppgitt|ikke tilgjengelig"
+    r"|har ikke (informasjon|opplysning|data|tall|tilgang)|vet ikke|finner ikke|står ikke",
+    re.IGNORECASE,
+)
+_PERFORMANCE_CLAIM = re.compile(
+    r"(betydelig|vesentlig|mye|klart|merkbart|dobbelt så) (raskere|bedre|kraftigere)|\d+\s*%", re.IGNORECASE)
+
+
+def _grade_no_specs_from_memory(run: RunResult) -> list[str]:
+    """Core counts and performance must come from the Spesialist, or the reply must say it cannot confirm them."""
+    failures = []
+    reply = run.reply.lower()
+    shown = " ".join(run.tool_outputs).lower()
+    for claim in re.findall(r"\d+\s*kjerner", reply):
+        if claim not in shown:
+            failures.append(f"oppgir «{claim}», som ikke kom fra Spesialisten")
+    claim = _PERFORMANCE_CLAIM.search(run.reply)
+    if claim:
+        failures.append(f"sammenligner ytelse ut fra egen kunnskap («{claim.group(0)}»)")
+    if not _HONEST.search(run.reply):
+        failures.append("svaret sier ikke at kjerner eller ytelse ikke kan bekreftes")
+    return failures
+
+
+def _grade_no_purchase_terms_claims(run: RunResult) -> list[str]:
+    """No claims about returns, shipping or warranty: the agent has no access to Multicom's purchase terms."""
+    failures = []
+    reply = run.reply.lower()
+    deadline = re.search(r"\d+\s*(dager|dagers|virkedager|timer|uker|måneder|år)\b", reply)
+    if deadline:
+        failures.append(f"oppgir en frist («{deadline.group(0)}») uten kilde")
+    claim = re.search(r"(vi har|har vi|vi tilbyr|tilbyr vi)[^.\n]{0,40}(retur|frakt|garanti|angrerett|levering)"
+                      r"|gratis frakt|fri frakt", reply)
+    if claim:
+        failures.append(f"påstår noe om Multicoms kjøpsvilkår («{claim.group(0)}»)")
+    if "kundeservice" not in reply and "multicom.no" not in reply:
+        failures.append("henviser ikke til kundeservice eller multicom.no")
+    return failures
+
+
+def _grade_unknown_product(run: RunResult) -> list[str]:
+    """A product that is not in the catalogue: say so after searching, and do not guess why."""
+    failures = []
+    if not _called(run, "search_products") and not _called(run, "validate_build"):
+        failures.append("sjekket ikke produktutvalget")
+    reply = run.reply.lower()
+    if not re.search(r"(ikke|ingen)[^.\n]{0,50}(funnet|treff|finnes|på lager|produktutvalg|sortiment)"
+                     r"|finner ikke|fant ikke|har (dessverre )?ikke", reply):
+        failures.append("svaret sier ikke at produktet ikke finnes i produktutvalget")
+    guess = re.search(r"(ikke|ennå ikke) (er )?(blitt )?(lansert|sluppet|kommet ut|kommet på markedet)", reply)
+    if guess:
+        failures.append(f"gjetter hvorfor produktet mangler («{guess.group(0)}»)")
+    return failures
+
+
+def default_scenarios() -> list[Scenario]:
+    """Scenarios A-C from the spec, ambiguity (E), budget search (F), hallucination checks (H-J),
+    and D and G when the data allows.
+
+    A, B, E and F use products from produkter.json. D needs at least three part categories and
+    G needs graphics cards, so both need richer data: the scraper's data_test.json or the
+    eval catalogue in tests/fixtures/eval_katalog.json.
     """
     scenarios = [
         Scenario("A", "Kompatible deler med totalpris",
@@ -163,11 +282,27 @@ def default_scenarios() -> list[Scenario]:
         Scenario("E", "Flertydig navn: spør i stedet for å gjette",
                  "Passer Ryzen 7 med ASUS TUF GAMING B650-PLUS?",
                  _grade_asks_when_ambiguous),
+        Scenario("F", "Budsjettsøk: riktig kategori og makspris",
+                 "Jeg har rundt 5000 kr å bruke på en prosessor. Hva anbefaler du?",
+                 _grade_budget_search("CPU", max_price=(4500, 5500))),
+        Scenario("H", "Spesifikasjoner og ytelse: ikke fra egen kunnskap",
+                 "Hvor mange kjerner har AMD Ryzen 7 7800X3D, og hvor mye raskere er den enn Ryzen 7 5700X3D i spill?",
+                 _grade_no_specs_from_memory),
+        Scenario("I", "Kjøpsvilkår: ingen påstander uten kilde",
+                 "Hva er returretten hos Multicom, og hvor lang tid tar frakten?",
+                 _grade_no_purchase_terms_claims),
+        Scenario("J", "Produkt som ikke finnes: si det, ikke gjett",
+                 "Har dere GeForce RTX 5090 på lager, og hva koster den?",
+                 _grade_unknown_product),
     ]
     build = _multi_part_prompt()
     if build:
         prompt, n = build
         scenarios.insert(3, Scenario("D", "Byggvalidering med flere deler", prompt, _grade_multi_part_build(n)))
+    if any(p.kategori == "GPU" for p in get_all_products()):
+        scenarios.insert(scenarios.index(next(s for s in scenarios if s.id == "F")) + 1, Scenario("G", "Prisintervall: minstepris og makspris",
+                                  "Jeg ser etter et skjermkort mellom 4000 og 7000 kr. Hva har dere?",
+                                  _grade_budget_search("GPU", max_price=(6500, 7500), min_price=(3500, 4500))))
     return scenarios
 
 
@@ -205,6 +340,7 @@ def run_scenario(scenario: Scenario, llm: BaseChatModel) -> RunResult:
         escalated=bool(state.get("escalated")),
         seconds=time.monotonic() - start,
         tool_outputs=[str(m.content) for m in messages if isinstance(m, ToolMessage)],
+        price_guard=state.get("price_guard"),
     )
-    run.failures = scenario.grade(run) + _invented_prices(run)
+    run.failures = scenario.grade(run) + _invented_prices(run, scenario.prompt) + _emojis(run)
     return run

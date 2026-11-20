@@ -44,7 +44,7 @@ Systemet skal bygges som en LangGraph-graf med en "Router" som styrer informasjo
 
 ### Agent 2: Spesialist-agenten (Back-end)
 *   **Rolle:** Kjører kompatibilitetssjekker i bakgrunnen. Snakker aldri direkte med kunden.
-*   **Verktøy (Tools):** `check_compatibility(cpu_id, motherboard_id)`. *(Etter MVP)* også `check_build_compatibility(parts)` og produktsøk.
+*   **Verktøy (Tools):** *(MVP)* `check_compatibility(cpu_id, motherboard_id)`. *(Etter MVP)* erstattet av `check_build_compatibility(parts)`, pluss produktsøk.
 *   **Instruks (System Prompt):** "Du er en streng teknisk validator. Du mottar forespørsler fra Dialog-agenten. Bruk verktøyet ditt til å slå opp i produktdatabasen (JSON). Sjekk om 'socket_type' på CPU og Hovedkort er identiske. Returner kun TRUE eller FALSE, sammen med en kort teknisk begrunnelse til Dialog-agenten."
 *   *(Etter MVP)* For byggvalidering kan Spesialist-agenten også returnere **UNVERIFIED** (ikke verifisert): ingen regel feilet, men en spesifikasjon mangler i dataene eller et produktnavn passer med flere produkter. Spesialisten gjetter aldri. Se ADR 0003.
 
@@ -55,8 +55,8 @@ Systemet skal bygges som en LangGraph-graf med en "Router" som styrer informasjo
 ## 6. Kjernefunksjonalitet (Python Tools)
 Følgende funksjoner må utvikles og bindes (bind_tools) til Spesialist-agenten:
 1.  `get_product_info(query: str)`: Søker i `produkter.json` etter et spesifikt produkt og returnerer specs.
-2.  `check_compatibility(cpu_id: str, motherboard_id: str)`: Henter specs for begge ID-er, sammenligner `socket_type` (f.eks. AM5 mot AM5), og returnerer et boolean-resultat.
-3.  *(Etter MVP)* `find_products(...)`: Filtrerer produktdatabasen på kategori, makspris, sokkel, lagerstatus og navneord, billigste først. Produkter uten oppgitt lagerstatus regnes ikke som «på lager».
+2.  ~~`check_compatibility(cpu_id: str, motherboard_id: str)`~~: MVP-ens sokkelsjekk (CPU mot Hovedkort, TRUE/FALSE). Fjernet etter MVP: Test A og B går nå gjennom `check_build_compatibility` (punkt 4), som kjører den samme sokkelregelen.
+3.  *(Etter MVP)* `find_products(...)`: Filtrerer produktdatabasen på kategori, makspris, minstepris, sokkel, lagerstatus og navneord. Med makspris kommer de dyreste produktene innenfor budsjettet først, ellers de billigste. Spesialisten viser de 8 første og oppgir hvor mange treff det var totalt. Produkter uten oppgitt lagerstatus regnes ikke som «på lager».
 4.  *(Etter MVP)* `check_build_compatibility(parts: list[str])`: Slår opp to eller flere komponenter (varenummer eller navn) og kjører alle deterministiske regler som gjelder mellom kategoriene:
     *   Sokkel (CPU / Hovedkort) og kjølersokkel
     *   Minnetype (RAM mot Hovedkort og CPU), antall minnespor og maks RAM-kapasitet

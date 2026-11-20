@@ -376,3 +376,48 @@ def test_whole_model_number_beats_longer_names(sample_catalog):
 
     vague = check_build_compatibility(["i7-14700", "MSI Z790 LGA 1700"])
     assert "i7-14700" in vague["ambiguous"]
+
+
+# ---------- Max RAM capacity: OK, FEIL or IKKE VERIFISERT, like every other rule (ADR 0003) ----------
+
+def _max_ram_check(res):
+    return next(c for c in res["checks"] if c["rule"] == "Maks RAM-kapasitet")
+
+
+def test_max_ram_within_limit_is_ok(sample_catalog):
+    check = _max_ram_check(check_build_compatibility(["MC-RAM-DDR5", "MC-MB-1"]))
+    assert check["status"] == "PASS"
+    assert "32 GB" in check["message"] and "192 GB" in check["message"]
+
+
+def test_max_ram_unknown_is_unverified_not_silent(sample_catalog):
+    # The E-ATX board has no max_ram_gb in the data
+    res = check_build_compatibility(["MC-RAM-DDR5", "MC-MB-EATX"])
+    check = _max_ram_check(res)
+    assert check["status"] == "UNVERIFIED"
+    assert "max_ram_gb" in check["message"]
+    assert res["status"] == "UNVERIFIED"
+
+
+def test_max_ram_over_limit_fails(sample_catalog, monkeypatch):
+    from multicom_agent.db import products as db
+    catalog = db.get_all_products()
+    board = next(p for p in catalog if p.id == "MC-MB-1")
+    monkeypatch.setitem(board.spesifikasjoner, "max_ram_gb", 16)
+    check = _max_ram_check(check_build_compatibility(["MC-RAM-DDR5", "MC-MB-1"]))
+    assert check["status"] == "FAIL"
+    assert "32 GB" in check["message"] and "16 GB" in check["message"]
+
+
+def test_search_with_budget_shows_best_parts_within_budget(sample_catalog):
+    report = specialist_search(category="CPU", max_price=4400)
+    lines = report.splitlines()
+    assert "viser 2 av 2 treff (dyreste innenfor budsjettet først)" in lines[0]
+    assert "Intel Core i7-14700K |" in lines[1]          # 4300 kr before the 4100 kr KF
+    assert "Intel Core i7-14700KF |" in lines[2]
+
+
+def test_search_min_price(sample_catalog):
+    report = specialist_search(category="CPU", min_price=4400)
+    assert "AMD Ryzen 7 7800X3D" in report
+    assert "i7-14700K" not in report
