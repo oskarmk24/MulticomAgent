@@ -133,3 +133,55 @@ def test_real_gigabyte_page():
     # Form factor sits in a group we don't hard-code, so search all groups
     form_factors = [rows["Hovedkort formfaktor"] for rows in specs.values() if "Hovedkort formfaktor" in rows]
     assert form_factors == ["ATX"]
+
+
+# ---------- Identifiers, description and breadcrumb (for filling missing sizes later) ----------
+
+PAGE_WITH_IDS = """
+<script type="application/ld+json">
+{"@type": "Product", "name": "NZXT H series H5 Elite", "sku": "1003343954",
+ "mpn": "CC-H51EB-01", "gtin13": "5056547202365",
+ "description": "NZXT H series H5 Elite - mid tower - utvidet ATX (E-ATX) (CC-H51EB-01) - Type: Mid-tårn",
+ "offers": {"price": "1382", "priceCurrency": "NOK"}}
+</script>
+<div class="b-pathstring">
+  <a class="b-pathstring__item _link" href="/">Forsiden</a>
+  <span class="b-pathstring__item _separator">–</span>
+  <a class="b-pathstring__item _link" href="/pc-komponenter/cat-c/c1004749">
+      PC-komponenter
+  </a>
+  <span class="b-pathstring__item _separator">–</span>
+  <a class="b-pathstring__item _link" href="/kabinett-stromforsyning/cat-c/c100099">Kabinett &amp; strømforsyning</a>
+  <span class="b-pathstring__item _separator">–</span>
+  <a class="b-pathstring__item _link" href="/mid-tower/cat-c/c100162">Mid tower</a>
+  <span class="b-pathstring__item _separator">–</span>
+  <span class="b-pathstring__item _current">NZXT H series H5 Elite</span>
+</div>
+"""
+
+
+def test_reads_manufacturer_ids_and_description():
+    p = parse_product_html(PAGE_WITH_IDS)
+    assert p["mpn"] == "CC-H51EB-01"
+    assert p["ean"] == "5056547202365"
+    assert p["description"].endswith("Type: Mid-tårn")
+
+
+def test_reads_breadcrumb_path_without_front_page_or_product():
+    p = parse_product_html(PAGE_WITH_IDS)
+    assert p["breadcrumb"] == "PC-komponenter > Kabinett & strømforsyning > Mid tower"
+
+
+def test_missing_ids_description_and_breadcrumb_are_empty():
+    p = parse_product_html(FAKE_PAGE)
+    assert (p["mpn"], p["ean"], p["description"], p["breadcrumb"]) == ("", "", "", "")
+
+
+@pytest.mark.skipif(not os.path.exists(FIXTURE), reason="run save_fixture.py first")
+def test_real_gigabyte_page_ids():
+    with open(FIXTURE, encoding="utf-8") as f:
+        p = parse_product_html(f.read(), "gigabyte")
+    assert p["mpn"] == "Z890 EAGLE PLUS"
+    assert p["ean"] == "4719331880750"
+    assert "Prosessorsokkel: LGA 1851" in p["description"]
+    assert p["breadcrumb"] == ""      # this page shows only "Forsiden" and the product itself
