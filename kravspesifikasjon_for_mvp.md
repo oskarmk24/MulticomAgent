@@ -11,7 +11,7 @@
 For å bevise kjernelogikken raskt, avgrenses MVP-en stramt:
 *   **Inkludert:** Orkestrering av minimum to KI-agenter (Dialog og Spesialist). Skraping av et begrenset datasett (kun Prosessorer og Hovedkort, ca. 60 produkter totalt). Verktøy for kompatibilitetssjekk (f.eks. sjekk at CPU socket matcher Hovedkort socket). Enkelt chat-grensesnitt.
 *   **Ikke inkludert:** Full integrasjon mot Multicoms live-database. Handlekurv-funksjonalitet. Håndtering av mer enn to produktkategorier.
-*   **Utvidet etter MVP:** Produktdatabasen kan inneholde kategoriene CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD og HDD, og Spesialist-agenten kan validere et helt bygg på tvers av disse. Innsamling av ekte data skjer fortsatt i liten skala inntil Multicom har godkjent større innsamling.
+*   **Utvidet etter MVP:** Produktdatabasen kan inneholde kategoriene CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD og HDD, og Spesialist-agenten kan validere et helt bygg på tvers av disse. Multicom har godkjent én innsamling av ekte data på omtrent 10 000 produkter, bare til bruk i prosjektet (ADR 0004).
 
 ## 3. Teknisk Stack (Industristandard)
 Følgende teknologier skal benyttes for utviklingen:
@@ -23,7 +23,7 @@ Følgende teknologier skal benyttes for utviklingen:
 
 ## 4. Datagrunnlag og Skraping
 Før agentene kan fungere, må det kjøres et isolert skrapeskript på Multicoms kategorier. I MVP-en var dette et Playwright-skript for CPU og Hovedkort.
-*(Etter MVP)* Ekte data for alle kategorier samles inn med skraperen i `tools/multicom_scraper/` (ADR 0004). Innsamlingen respekterer `robots.txt`, venter mellom forespørslene og er begrenset til små kjøringer. En full innsamling (`--all`) avvises med mindre `--multicom-approved` er oppgitt.
+*(Etter MVP)* Ekte data for alle kategorier samles inn med skraperen i `tools/multicom_scraper/` (ADR 0004). Innsamlingen respekterer `robots.txt`, venter mellom forespørslene, venter og prøver på nytt når nettstedet er overbelastet, og standardkjøringer er små. Den ene fulle innsamlingen (`--all`) avvises med mindre `--multicom-approved` er oppgitt, og ingen kjøring går over 10 000 produkter totalt, slik det er avtalt med Multicom.
 Dataen skal lagres i `produkter.json` (eller `data_test.json`) med følgende påkrevde struktur per objekt:
 *   `id` (String - varenummer)
 *   `navn` (String - fullt produktnavn)

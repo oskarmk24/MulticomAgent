@@ -11,12 +11,31 @@ category pages ──► product pages ──► multicom_products.csv ──►
                     table)                                     watt, "mangler")
 ```
 
-## Rules (agreed with Multicom, please keep them)
+## What Multicom agreed to (by e-mail)
+
+Multicom said yes to scraping, on these terms:
+
+- **About 10 000 products, collected once.** If we need more, we must ask them first.
+- **The web shop must not be overloaded.**
+- **Only for this project.** No further distribution or commercial use without an agreement.
+- **Only publicly available information.**
+
+What this means for us, and what the code enforces:
+
+| Term | In the code | Up to us |
+|---|---|---|
+| ~10 000 products | `MAX_PRODUCTS_TOTAL = 10_000` counts every product already in the CSV. No run or flag goes past it. | Don't raise it without a new yes from Multicom. |
+| Once | Re-running skips saved products, so a stopped run can resume without fetching anything twice. | No second full scrape later, e.g. to refresh prices. Ask Multicom first. |
+| Don't overload | One request at a time, at least 1.5 s apart (longer if `robots.txt` sets a `Crawl-delay`). On 429/5xx or no answer it waits (the site's `Retry-After`, else 30 s, 60 s, 120 s) and retries 3 times. After 5 products fail in a row the run stops. | Don't lower the delay or run several scrapers at once. |
+| Project use only | `data_test.json` and the CSV are in `.gitignore`. | Don't share them or put them anywhere public. The saved pages in `tests/fixtures/` are real Multicom pages, so keep the repository private. |
+| Public information | Fetches public pages only, with no login or cookies. | Keep it that way. |
+
+Working rules:
 
 - Every real run sends requests to multicom.no. **Write each run in the Stage 3 log**:
   date, command, number of requests.
-- Start with the default 10 products. Agree in the group before a bigger run or `--all`.
-- 1.5 s between requests and an honest User-Agent are built in. Don't change them.
+- Start with the default 10 products. Agree in the group before the one full run (`--all`).
+- The User-Agent is honest and built in. Don't change it.
 
 ## Run it (from the repository root)
 
@@ -35,7 +54,10 @@ cd tools/multicom_scraper
    python scraper.py
    ```
    Run it again to add 10 more; products already in the CSV are skipped.
-   `--limit 50` for more, `--all --multicom-approved` for everything (only after Multicom has agreed; `--all` alone is refused).
+   `--limit 50` for more. The one full collection is `--all --multicom-approved`
+   (`--all` alone is refused). It stops at 10 000 products in total and takes several
+   hours. If it stops early (network trouble, too many errors), run the same command
+   again later to continue.
 3. **Export to the agent's format** (no network):
    ```bash
    python export_produkter.py

@@ -25,4 +25,4 @@ Digital shopping assistant for Multicom powered by a multiagent system (LangGrap
 ## Product Data Files
 
 - `produkter.json` - hand-made seed data, committed. Tests depend on it; do not overwrite.
-- `data_test.json` - real product data from multicom.no, **gitignored and generated locally**. Every developer must create it with the scraper command above before using `PRODUKTDATA_PATH=data_test.json`. Keep runs small until Multicom has agreed to larger-scale collection.
+- `data_test.json` - real product data from multicom.no, **gitignored and generated locally**. Every developer must create it with the scraper command above before using `PRODUKTDATA_PATH=data_test.json`. Multicom has agreed by e-mail to one collection of about 10,000 products, for this project only (no sharing or commercial use), public data only, without overloading the shop. The scraper caps the total at 10,000. Never raise the cap, lower the delay or plan a second full run without asking Multicom. Terms: [tools/multicom_scraper/README.md](tools/multicom_scraper/README.md).

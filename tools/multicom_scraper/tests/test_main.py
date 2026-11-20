@@ -102,3 +102,75 @@ def test_all_flag_scrapes_everything(fake_run):
     out, _ = fake_run
     scraper.main(["--all", "--multicom-approved"])
     assert len(read_rows(out)) == 5
+
+
+# ---------- The agreed maximum (Multicom: about 10 000 products, once) ----------
+
+def test_agreed_maximum_is_10000():
+    assert scraper.MAX_PRODUCTS_TOTAL == 10_000
+
+
+def test_all_stops_at_the_agreed_maximum(fake_run, monkeypatch):
+    out, _ = fake_run
+    monkeypatch.setattr(scraper, "MAX_PRODUCTS_TOTAL", 3)
+    scraper.main(["--all", "--multicom-approved"])
+    assert len(read_rows(out)) == 3
+
+
+def test_maximum_counts_products_from_earlier_runs(fake_run, monkeypatch):
+    out, _ = fake_run
+    monkeypatch.setattr(scraper, "MAX_PRODUCTS_TOTAL", 3)
+    scraper.main(["--limit", "2"])
+    scraper.main(["--limit", "2"])                       # only room for 1 more
+    assert len(read_rows(out)) == 3
+
+
+def test_no_requests_once_the_maximum_is_reached(fake_run, monkeypatch):
+    out, fetched = fake_run
+    monkeypatch.setattr(scraper, "MAX_PRODUCTS_TOTAL", 2)
+    scraper.main(["--limit", "2"])
+    fetched.clear()
+    scraper.main(["--all", "--multicom-approved"])
+    assert fetched == []                                  # not even the category pages
+    assert len(read_rows(out)) == 2
+
+
+# ---------- Stop when the site seems to struggle ----------
+
+def test_run_stops_after_too_many_failures_in_a_row(fake_run, monkeypatch):
+    out, fetched = fake_run
+    monkeypatch.setattr(scraper, "MAX_CONSECUTIVE_FAILURES", 2)
+    old_fetch = scraper.fetch_html
+
+    def failing_products(url):
+        if "/cat-p/" in url:
+            fetched.append(url)
+            raise RuntimeError("503 from site")
+        return old_fetch(url)
+
+    monkeypatch.setattr(scraper, "fetch_html", failing_products)
+    scraper.main(["--limit", "5"])
+    product_requests = [u for u in fetched if "/cat-p/" in u]
+    assert len(product_requests) == 2                     # stopped, did not try products 3-5
+    assert read_rows(out) == []
+
+
+def test_one_failure_does_not_stop_the_run(fake_run, monkeypatch):
+    out, _ = fake_run
+    monkeypatch.setattr(scraper, "MAX_CONSECUTIVE_FAILURES", 2)
+    old_fetch = scraper.fetch_html
+
+    def first_product_fails(url):
+        if url.endswith("/p1"):
+            raise RuntimeError("404")
+        return old_fetch(url)
+
+    monkeypatch.setattr(scraper, "fetch_html", first_product_fails)
+    scraper.main(["--limit", "5"])
+    assert len(read_rows(out)) == 4
+
+
+def test_complete_pcs_come_last_in_a_limited_run():
+    # The agent skips complete PCs, so the default 10 should all be parts the agent can use
+    assert list(scraper.CATEGORIES)[-1] == "Stasjonær PC"
+    assert "Stasjonær PC" not in list(scraper.CATEGORIES)[:scraper.DEFAULT_LIMIT]

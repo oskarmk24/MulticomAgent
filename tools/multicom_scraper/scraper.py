@@ -18,7 +18,19 @@ CSV_ENCODING = "utf-8-sig"
 
 DEFAULT_LIMIT = 10                    # products per run unless --all is given
 
-DELAY_SECONDS = 1.5
+# Agreed with Multicom by e-mail: about 10 000 products, collected once, without overloading
+# the web shop. This counts every product already in the CSV, so no combination of runs and
+# flags can go past it. Going higher needs a new agreement with Multicom, not a flag.
+MAX_PRODUCTS_TOTAL = 10_000
+
+DELAY_SECONDS = 1.5                   # minimum pause between requests (longer if robots.txt asks)
+
+# If the site says it is busy (429) or failing (5xx), or does not answer, wait and try again.
+RETRY_STATUS = {429, 500, 502, 503, 504}
+MAX_RETRIES = 3                       # per page, after the first attempt
+BACKOFF_SECONDS = 30                  # first wait when the site gives no Retry-After; doubles each retry
+MAX_WAIT_SECONDS = 600
+MAX_CONSECUTIVE_FAILURES = 5          # products in a row that fail -> stop the run, try again later
 HEADERS = { "User-Agent": "UiA Student testing, godkjent for skoleprosjekt" }
 
 FIELDNAMES = ["url", "name", "price", "currency", "availability", "brand", "sku", "category", "specs"]
@@ -38,13 +50,41 @@ def allowed_by_robots(url):
     return _robots.can_fetch(HEADERS["User-Agent"], url)
 
 
+def pause():
+    """Wait between requests: DELAY_SECONDS, or longer if robots.txt sets a Crawl-delay."""
+    crawl_delay = _robots.crawl_delay(HEADERS["User-Agent"]) if _robots is not None else None
+    time.sleep(max(DELAY_SECONDS, float(crawl_delay or 0)))
+
+
+def retry_wait(response, attempt):
+    """Seconds to wait before retry number attempt+1: the site's Retry-After if it gives one, else doubling."""
+    header = response.headers.get("Retry-After", "").strip() if response is not None else ""
+    seconds = int(header) if header.isdigit() else BACKOFF_SECONDS * 2 ** attempt
+    return min(seconds, MAX_WAIT_SECONDS)
+
+
 def fetch_html(url):
-    """Download one page and return the raw HTML text. This is the only function that hits the network."""
+    """Download one page and return the raw HTML text. This is the only function that fetches pages.
+
+    When the site is busy or failing it backs off and retries a few times, then raises.
+    """
     if not allowed_by_robots(url):
         raise PermissionError(f"robots.txt does not allow {url}")
-    response = requests.get(url, headers=HEADERS, timeout=20)
-    response.raise_for_status()
-    return response.text
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            response = requests.get(url, headers=HEADERS, timeout=20)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            if attempt == MAX_RETRIES:
+                raise
+            response, problem = None, type(e).__name__
+        else:
+            if response.status_code not in RETRY_STATUS or attempt == MAX_RETRIES:
+                response.raise_for_status()
+                return response.text
+            problem = f"HTTP {response.status_code}"
+        wait = retry_wait(response, attempt)
+        print(f"  {problem} from {url}: waiting {wait} s, retry {attempt + 1}/{MAX_RETRIES}")
+        time.sleep(wait)
 
 
 def get_page(url):
@@ -70,9 +110,10 @@ CATEGORIES = {
     "Prosessorkjøling": "/prosessorkjoling/cat-c/c100871",
     "Intern SSD": "/intern-ssd/cat-c/c1004784",
     "Interne harddisker": "/interne-harddisker/cat-c/c101346",
-    "Stasjonær PC": "/stasjonaer-pc/cat-c/c100586",
     "DDR4 RAM": "/ddr4-ram/cat-c/c1000304",
     "Vannkjøling": "/vannkjoling/cat-c/c100334",
+    # Last: the agent has no category for complete PCs yet, so export_produkter.py skips them.
+    "Stasjonær PC": "/stasjonaer-pc/cat-c/c100586",
 }
 
 # Part type per category, used by the compatibility rules (build_ai_file.py).
@@ -133,7 +174,7 @@ def list_category(path, max_pages=200):
             break
         seen.update(new)
         urls.extend(new)
-        time.sleep(DELAY_SECONDS)
+        pause()
     return urls
 
 
@@ -155,7 +196,7 @@ def get_product_urls(max_pages=200):
         for u in category_urls:
             owner.setdefault(u, name)     # keeps the first category, ignores later ones
         per_category.append((name, category_urls))
-        time.sleep(DELAY_SECONDS)
+        pause()
 
     result = []
     for i in range(max((len(urls) for _, urls in per_category), default=0)):
@@ -277,28 +318,35 @@ def parse_args(argv=None):
     group.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
                        help=f"max products to scrape this run (default {DEFAULT_LIMIT})")
     group.add_argument("--all", action="store_true",
-                       help="no limit: the full scrape (needs --multicom-approved)")
+                       help=f"the one agreed full scrape, up to {MAX_PRODUCTS_TOTAL} products in total "
+                       "(needs --multicom-approved)")
     parser.add_argument("--multicom-approved", action="store_true",
-                        help="confirm Multicom has agreed to large-scale collection (required with --all)")
+                        help="confirm this is the full collection agreed with Multicom (required with --all)")
     args = parser.parse_args(argv)
     if args.all and not args.multicom_approved:
-        parser.error("--all scrapes the whole site. Only run it after Multicom has agreed, "
-                     "and confirm with --multicom-approved.")
+        parser.error(f"--all is the one full collection agreed with Multicom (max {MAX_PRODUCTS_TOTAL} "
+                     "products, once). Agree in the group first, then confirm with --multicom-approved.")
     return args
 
 
 def main(argv=None):
     args = parse_args(argv)
-    limit = None if args.all else args.limit
+
+    # Check the agreed maximum before sending a single request.
+    done = already_done()
+    room = MAX_PRODUCTS_TOTAL - len(done)
+    if room <= 0:
+        print(f"{len(done)} products already saved: the agreed maximum of {MAX_PRODUCTS_TOTAL} is reached. "
+              "Ask Multicom before collecting more.")
+        return
+    limit = room if args.all else min(args.limit, room)
 
     # A limited run only reads page 1 of each category (one request per category) instead of every page.
-    found = get_product_urls(max_pages=200 if limit is None else 1)
-    done = already_done()
+    found = get_product_urls(max_pages=200 if args.all else 1)
     todo = [(u, cat) for u, cat in found if u not in done]  # like .Where(p => !done.Contains(p.Url)).ToList()
     print(f"{len(found)} products found, {len(done)} done, {len(todo)} to go")
-    if limit is not None:
-        todo = todo[:limit]
-        print(f"Limit: scraping {len(todo)} products this run (use --all for everything)")
+    todo = todo[:limit]
+    print(f"Scraping {len(todo)} products this run ({len(done)} + {len(todo)} of max {MAX_PRODUCTS_TOTAL})")
 
     file_exists = os.path.exists(OUTPUT_FILE)
     with open(OUTPUT_FILE, "a", newline="", encoding=CSV_ENCODING) as f:   # "a" = append
@@ -306,16 +354,23 @@ def main(argv=None):
         if not file_exists:
             writer.writeheader()
 
+        failures_in_a_row = 0
         for i, (url, category) in enumerate(todo, start=1):  # enumerate gives index + item
             try:
                 row = parse_product(url)
                 row["category"] = category                   # the Multicom category we found it in
                 writer.writerow(row)
                 f.flush()                                    # save right away
+                failures_in_a_row = 0
                 print(f"[{i}/{len(todo)}] ok {url}")
             except Exception as e:
+                failures_in_a_row += 1
                 print(f"[{i}/{len(todo)}] FAILED {url}: {e}")
-            time.sleep(DELAY_SECONDS)
+                if failures_in_a_row >= MAX_CONSECUTIVE_FAILURES:
+                    print(f"Stopping: {failures_in_a_row} products failed in a row, so the site may be "
+                          "struggling. Saved products are kept; run again later to continue.")
+                    return
+            pause()
 
 
 if __name__ == "__main__":
