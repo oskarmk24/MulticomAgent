@@ -33,7 +33,8 @@ AI_FIELDS = [
     "length_mm",       # GPU length, to check against the case
     "case_max_gpu_mm",     # case: longest GPU that fits
     "case_max_cooler_mm",  # case: tallest CPU cooler that fits
-    "cooler_height_mm",    # cooler: height, to check against the case
+    "cooler_height_mm",    # cooler: height, to check against the case (air coolers only)
+    "cooler_kind",     # cooler: "air" or "water" (an AIO's radiator goes on a fan slot, so no height check)
     "cpu_power_w",     # CPU base power (or TDP)
     "cpu_max_power_w", # CPU max turbo power
     "psu_w",           # PSU output
@@ -136,6 +137,18 @@ def form_factor_from_name(name):
 COMPUTER_IN_NAME = re.compile(r"\bNUC\b|barebone|\bmini[ -]?PC\b", re.I)
 
 
+WATER_COOLER_IN_NAME = re.compile(r"vannkjøl|liquid|\bAIO\b|\bloop\b|radiator", re.I)
+
+
+def is_water_cooler(category, specs, name):
+    """AIO / water cooler: its category, a radiator or pump in the spec table, or its name."""
+    if category == "Vannkjøling":
+        return True
+    if find_containing(specs, "radiator") or find_containing(specs, "pumpe"):
+        return True
+    return bool(WATER_COOLER_IN_NAME.search(name))
+
+
 def is_computer(specs, name):
     """True for a NUC kit, barebone or mini PC. Multicom lists these under "Kabinett & strømforsyning".
 
@@ -170,7 +183,11 @@ def extract_compat(row):
         or find_containing(specs, "prosessor", "sokkel")
         or find_containing(specs, "sokkel")
     )
-    if not out["socket"] and part in ("cpu", "motherboard", "cooler"):
+    if part == "cooler":
+        # Multicom's cooler socket lists are sometimes outdated (NH-D15: only AM2..LGA2011), while
+        # the name lists the current mounting kits. A cooler fits every socket either one names.
+        out["socket"] = normalise_socket(f"{out['socket']}, {name}")
+    elif not out["socket"] and part in ("cpu", "motherboard"):
         out["socket"] = normalise_socket(name)            # e.g. "... LGA1700 ..." in the name
 
     out["memory_type"] = normalise_memory(
@@ -204,7 +221,10 @@ def extract_compat(row):
                                         or find_containing(specs, "skjermkort", "lengde"))
         out["case_max_cooler_mm"] = number(find_containing(specs, "kjøler", "høyde"))
     if part == "cooler":
-        out["cooler_height_mm"] = number(find(specs, "Høyde"))
+        water = is_water_cooler(row.get("category", ""), specs, name)
+        out["cooler_kind"] = "water" if water else "air"
+        if not water:                                  # on an AIO "Høyde" is the radiator length
+            out["cooler_height_mm"] = number(find(specs, "Høyde"))
     out["cpu_power_w"] = number(find(specs, "Prosessor grunnkraft", "Termisk designeffekt (TDP)"))
     out["cpu_max_power_w"] = number(find(specs, "Maksimal turbokraft"))
     out["min_psu_w"] = number(find(specs, "Minimum strømforsyning", "Krav til strømforsyning"))
@@ -215,6 +235,8 @@ def extract_compat(row):
 
     if part == "ssd" and "2.5" in (find(specs, "SSD-formfaktor") + name):
         needed = ["interface"]                    # a 2.5" SATA SSD has no M.2 size
+    elif part == "cooler" and out["cooler_kind"] == "water":
+        needed = ["socket"]                       # no height check for a water cooler
     else:
         needed = REQUIRED.get(part, [])
     out["missing"] = ", ".join(f for f in needed if not out[f])

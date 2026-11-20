@@ -97,7 +97,8 @@ In `spesifikasjoner`:
 | `form_factor` | `ATX` | board ↔ case |
 | `m2_slots`, `m2_size` | `4`, `2280` | SSD ↔ board |
 | `length_mm`, `case_max_gpu_mm` | `319.8`, `400` | GPU ↔ case |
-| `cooler_height_mm`, `case_max_cooler_mm` | `168`, `165` | cooler ↔ case |
+| `cooler_height_mm`, `case_max_cooler_mm` | `168`, `165` | air cooler ↔ case |
+| `cooler_type` | `luftkjøling` / `vannkjøling` | water coolers get no height check (an AIO's "Høyde" is its radiator) |
 | `cpu_power_w`, `min_psu_w`, `watt` | `125`, `750`, `750` | power budget |
 | `lagerstatus` | `På lager` | |
 | `mangler` | `["case_max_gpu_mm"]` | **fields we could not find** |

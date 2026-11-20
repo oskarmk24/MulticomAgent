@@ -327,6 +327,20 @@ def _check_motherboard_and_case(mb: Product, case: Product) -> list[dict[str, st
     return [_check_item(pair, "Formfaktor (Hovedkort / Kabinett)", "FAIL", f"Hovedkortet er {mb_ff}, men kabinettet har bare plass til {', '.join(case_ffs)}.")]
 
 
+def _check_water_cooler_and_case(cooler: Product, case: Product) -> dict[str, str]:
+    """A water cooler's radiator mounts on a case fan slot, so the case's max cooler height does not apply.
+
+    The catalogue has no radiator support per case, so this is never PASS: the customer checks it.
+    """
+    return _check_item(
+        f"{cooler.navn} + {case.navn}",
+        "Radiatorplass (Kjøler / Kabinett)",
+        "UNVERIFIED",
+        "Vannkjøler: kabinettets maks kjølerhøyde gjelder ikke. Vi har ikke data om hvilke radiatorstørrelser "
+        "kabinettet støtter, så kunden må kontrollere radiatorplassen hos produsenten.",
+    )
+
+
 def _check_dimension_limit(
     part: Product,
     part_key: str,
@@ -446,7 +460,10 @@ def check_build_compatibility(part_queries: Sequence[str] | str) -> dict[str, An
     if gpu and case:
         checks.extend(_check_dimension_limit(gpu, "length_mm", case, "case_max_gpu_mm", "GPU-lengde (GPU / Kabinett)"))
     if cooler and case:
-        checks.extend(_check_dimension_limit(cooler, "cooler_height_mm", case, "case_max_cooler_mm", "Kjølerhøyde (Kjøler / Kabinett)"))
+        if cooler.spesifikasjoner.get("cooler_type") == "vannkjøling":
+            checks.append(_check_water_cooler_and_case(cooler, case))
+        else:
+            checks.extend(_check_dimension_limit(cooler, "cooler_height_mm", case, "case_max_cooler_mm", "Kjølerhøyde (Kjøler / Kabinett)"))
     if psu and (gpu or cpu):
         checks.extend(_check_psu_against_parts(psu, gpu, cpu))
     if ssd and mb:

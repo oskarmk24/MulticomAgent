@@ -211,6 +211,18 @@ def sample_catalog(tmp_path, monkeypatch):
             "url": "https://www.multicom.no/p7",
         },
         {
+            "id": "MC-COOLER-AIO",
+            "navn": "be quiet! Pure Loop 2 240mm",
+            "kategori": "Kjøler",
+            "pris": 1100,
+            "spesifikasjoner": {
+                "socket_type": "AM5, LGA 1700",
+                "cooler_type": "vannkjøling",
+                "lagerstatus": "På lager",
+            },
+            "url": "https://www.multicom.no/p7b",
+        },
+        {
             "id": "MC-SSD-1",
             "navn": "Samsung 990 PRO 1TB M.2",
             "kategori": "SSD",
@@ -421,3 +433,15 @@ def test_search_min_price(sample_catalog):
     report = specialist_search(category="CPU", min_price=4400)
     assert "AMD Ryzen 7 7800X3D" in report
     assert "i7-14700K" not in report
+
+
+def test_water_cooler_is_not_checked_by_height_against_the_case(sample_catalog):
+    # An AIO's radiator mounts on a case fan slot; the case's max cooler height does not apply.
+    res = check_build_compatibility(["MC-COOLER-AIO", "MC-CASE-SMALL", "MC-CPU-1"])
+    rules = {c["rule"]: c for c in res["checks"]}
+    assert "Kjølerhøyde (Kjøler / Kabinett)" not in rules
+    radiator = rules["Radiatorplass (Kjøler / Kabinett)"]
+    assert radiator["status"] == "UNVERIFIED"
+    assert "radiator" in radiator["message"].lower()
+    assert rules["Kjølersokkel (CPU)"]["status"] == "PASS"
+    assert res["status"] == "UNVERIFIED"
