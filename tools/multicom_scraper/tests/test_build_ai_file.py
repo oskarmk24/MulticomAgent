@@ -175,6 +175,31 @@ def test_case_and_cooler_sizes_when_specs_exist():
     assert (cooler["cooler_height_mm"], cooler["missing"]) == ("168", "")
 
 
+def test_nuc_kit_in_case_category_is_a_pc():
+    # Real row from the first run: Multicom lists NUC kits under "Kabinett & strømforsyning".
+    nuc = extract_compat(row("Kabinett & strømforsyning",
+                             "Intel - Next Unit of Computing Kit 9 Extreme Compute Element - NUC9i9QNB", {
+        "Prosessor": {"Prosessorprodusent": "Intel", "Prosessormodell": "i9-9980HK"},
+        "Minne": {"Internminnetype": "DDR4-SDRAM", "Minnespor": "2x SO-DIMM"},
+    }))
+    assert nuc["type"] == "pc"
+    assert nuc["missing"] == ""
+
+
+@pytest.mark.parametrize("name", [
+    "Intel NUC 13 Pro Kit NUC13ANHi5",
+    "ASUS ExpertCenter PN64 barebone",
+    "Some mini PC kit",
+])
+def test_computer_without_specs_in_case_category_is_a_pc(name):
+    assert extract_compat(row("Kabinett & strømforsyning", name, {}))["type"] == "pc"
+
+
+def test_mini_itx_case_stays_a_case():
+    case = extract_compat(row("Kabinett & strømforsyning", "Fractal Design Terra - Mini-ITX", {}))
+    assert case["type"] == "case"
+
+
 def test_sata_ssd_does_not_need_m2_size():
     ssd = extract_compat(row("Intern SSD", 'Samsung 870 EVO 1TB 2.5" SATA', {
         "Egenskaper": {"SSD-formfaktor": "2.5\"", "Videoopptaksgrensesnitt": "Serial ATA III"},

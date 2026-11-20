@@ -133,12 +133,27 @@ def form_factor_from_name(name):
     return ", ".join(found)
 
 
+COMPUTER_IN_NAME = re.compile(r"\bNUC\b|barebone|\bmini[ -]?PC\b", re.I)
+
+
+def is_computer(specs, name):
+    """True for a NUC kit, barebone or mini PC. Multicom lists these under "Kabinett & strømforsyning".
+
+    A real case has no processor model and no system memory. Without a spec table, the name decides.
+    """
+    if find(specs, "Prosessormodell", "Internminnetype", "Minnespor"):
+        return True
+    return bool(COMPUTER_IN_NAME.search(name))
+
+
 # ---------- one raw row -> one compact row ----------
 
 def extract_compat(row):
     specs = json.loads(row.get("specs") or "{}")
     part = CATEGORY_TYPE.get(row.get("category", ""), "")
     name = row.get("name", "")
+    if part == "case" and is_computer(specs, name):
+        part = "pc"                                        # export_produkter.py skips complete PCs
 
     out = {f: "" for f in AI_FIELDS}
     out.update({

@@ -72,7 +72,8 @@ cd tools/multicom_scraper
 ## What the export contains
 
 Each product gets `id, navn, kategori, pris, spesifikasjoner, url`. Categories:
-`CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD, HDD` (complete PCs are skipped).
+`CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD, HDD` (complete PCs are skipped,
+including NUC kits, barebones and mini PCs that Multicom lists under "Kabinett & strømforsyning").
 
 In `spesifikasjoner`:
 
