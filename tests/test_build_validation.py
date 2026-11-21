@@ -9,7 +9,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from multicom_agent.agent.graph import create_agent_graph
 from multicom_agent.agent.specialist import specialist_search, specialist_validate_build
 from multicom_agent.db.products import clear_product_cache
-from multicom_agent.tools.compatibility import check_build_compatibility, find_products
+from multicom_agent.tools.compatibility import check_build_compatibility, find_products, get_product_info
 
 
 @pytest.fixture
@@ -445,3 +445,20 @@ def test_water_cooler_is_not_checked_by_height_against_the_case(sample_catalog):
     assert "radiator" in radiator["message"].lower()
     assert rules["Kjølersokkel (CPU)"]["status"] == "PASS"
     assert res["status"] == "UNVERIFIED"
+
+
+@pytest.mark.parametrize("cooler", [
+    "Noctua NH-U12S (MC-COOLER-1)",          # seen from gemma4 in the app: name, then the number in brackets
+    "Den med varenummer MC-COOLER-1",
+    "mc-cooler-1, takk",
+])
+def test_product_number_inside_text_is_recognised(sample_catalog, cooler):
+    res = check_build_compatibility([cooler, "MC-CPU-1"])
+    assert res["not_found"] == []
+    assert res["status"] == "COMPATIBLE"
+    assert get_product_info(cooler)["id"] == "MC-COOLER-1"
+
+
+def test_two_product_numbers_in_one_part_are_not_guessed(sample_catalog):
+    res = check_build_compatibility(["MC-COOLER-1 eller MC-COOLER-AIO", "MC-CPU-1"])
+    assert res["status"] != "COMPATIBLE"

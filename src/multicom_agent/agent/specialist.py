@@ -76,14 +76,18 @@ def specialist_search(
         limit=None,
     )
     hits = find_products(**filters, query=query or None)
+    # Said with every miss: small models otherwise guess why a product is missing ("ikke lansert ennå").
+    no_guessing = "Si til kunden at det ikke finnes i produktutvalget, uten å gjette hvorfor."
     note = ""
     if not hits and query:
         # Models often put a use case ("gaming") in query; retry without the name filter
         hits = find_products(**filters)
         if hits:
-            note = f" Ingen produktnavn inneholdt '{query}', så søket viser alle treff uten navnefilter."
+            note = (f" Ingen produktnavn inneholdt '{query}', så søket viser alle treff uten navnefilter. "
+                    f"Hvis '{query}' er et bestemt produkt kunden spurte etter, finnes det ikke i produktutvalget. "
+                    f"{no_guessing}")
     if not hits:
-        return "SØKERESULTAT: Ingen produkter funnet med disse kriteriene."
+        return f"SØKERESULTAT: Ingen produkter funnet med disse kriteriene. {no_guessing}"
 
     shown = hits[:SEARCH_RESULTS_SHOWN]
     order = "dyreste innenfor budsjettet først" if price_limit else "billigste først"

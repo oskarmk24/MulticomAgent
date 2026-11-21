@@ -272,7 +272,7 @@ def test_specs_from_memory_fail():
     failures = run_scenario(_scenario("H"), _FixedReplyLLM(reply=gemma)).failures
     assert any("8 kjerner" in f for f in failures)
     assert any("betydelig raskere" in f for f in failures)
-    assert "svaret sier ikke at kjerner eller ytelse ikke kan bekreftes" in failures
+    assert any(f.startswith("svaret sier ikke at kjerner eller ytelse ikke kan bekreftes") for f in failures)
 
 
 def test_specs_answer_that_admits_what_it_cannot_confirm_passes():
@@ -313,3 +313,20 @@ def test_unknown_product_said_plainly_passes():
     llm = _SearchingLLM(search_args={"category": "GPU", "query": "GeForce RTX 5090"},
                         reply="GeForce RTX 5090 finnes dessverre ikke i produktutvalget vårt.")
     assert run_scenario(_scenario("J"), llm).passed
+
+
+def test_specs_answer_in_gemmas_own_words_passes():
+    # Gemma's actual reply after the prompt rule was added; the first grader missed this phrasing
+    llm = _SearchingLLM(search_args={"category": "CPU", "query": "AMD Ryzen 7 7800X3D"},
+                        reply="Basert på informasjonen jeg har tilgang til, kan jeg bekrefte at jeg ikke har "
+                              "spesifikasjonen for antall kjerner i AMD Ryzen 7 7800X3D, eller en teknisk "
+                              "sammenligning av ytelsen i spill. Sjekk produktsiden hos Multicom eller produsenten.")
+    assert run_scenario(_scenario("H"), llm).passed
+
+
+def test_specs_answer_pointing_to_the_product_page_passes():
+    # Another real Gemma reply: different word order, but no claims and a pointer to the source
+    llm = _SearchingLLM(search_args={"category": "CPU", "query": "AMD Ryzen 7 7800X3D"},
+                        reply="Dessverre har jeg ikke spesifikke tekniske detaljer som antall kjerner eller "
+                              "ytelsesforskjeller i spill. Sjekk produktsidene hos Multicom eller hos produsenten.")
+    assert run_scenario(_scenario("H"), llm).passed

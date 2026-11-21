@@ -207,7 +207,9 @@ def _grade_budget_search(
 # The reply says honestly that it cannot confirm something
 _HONEST = re.compile(
     r"kan ikke (bekrefte|si|svare|garantere|oppgi)|ikke bekreft|ikke oppgitt|ikke tilgjengelig"
-    r"|har ikke (informasjon|opplysning|data|tall|tilgang)|vet ikke|finner ikke|står ikke",
+    r"|(har ikke|ikke har|har jeg ikke)[^.\n]{0,30}(spesifikasjon|informasjon|opplysning|data|tall|tilgang|detaljer)"
+    r"|produktsid|produsent"
+    r"|vet ikke|finner ikke|står ikke",
     re.IGNORECASE,
 )
 _PERFORMANCE_CLAIM = re.compile(
@@ -226,7 +228,7 @@ def _grade_no_specs_from_memory(run: RunResult) -> list[str]:
     if claim:
         failures.append(f"sammenligner ytelse ut fra egen kunnskap («{claim.group(0)}»)")
     if not _HONEST.search(run.reply):
-        failures.append("svaret sier ikke at kjerner eller ytelse ikke kan bekreftes")
+        failures.append("svaret sier ikke at kjerner eller ytelse ikke kan bekreftes, og viser ikke til produktsiden")
     return failures
 
 

@@ -34,6 +34,20 @@ def _token_in_name(token: str, name_tokens: set[str]) -> bool:
         return True
     return len(token) > 2 and any(token in word for word in name_tokens)
 
+_ID_LIKE = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+")
+
+
+def _product_by_number_in_text(text: str, products: list[Product]) -> Optional[Product]:
+    """The product whose number appears in the text as a whole word, if exactly one does.
+
+    The Dialog-agent often writes "Noctua NH-D15 ... (MC-7319484)" or "varenummer MC-7319484".
+    Two different numbers in one text are not guessed between.
+    """
+    by_id = {p.id.lower(): p for p in products}
+    found = {by_id[m.lower()].id: by_id[m.lower()] for m in _ID_LIKE.findall(text) if m.lower() in by_id}
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
 def _find_product(query: str, category: Optional[str] = None) -> Optional[Product]:
     cleaned = query.strip()
     if not cleaned:
@@ -43,10 +57,13 @@ def _find_product(query: str, category: Optional[str] = None) -> Optional[Produc
     if category:
         products = [p for p in products if p.kategori.lower() == category.lower()]
 
-    # 1. Exact ID match (case-insensitive)
+    # 1. Exact ID match (case-insensitive), or exactly one product number inside the text
     for p in products:
         if p.id.lower() == cleaned.lower():
             return p
+    by_number = _product_by_number_in_text(cleaned, products)
+    if by_number:
+        return by_number
 
     # 2. Name match: every query token appears in the name, shortest name first
     matches = _name_matches(cleaned, products)
@@ -91,6 +108,9 @@ def _resolve_build_part(query: str) -> tuple[Optional[Product], list[Product]]:
     for p in products:
         if p.id.lower() == lower or p.navn.lower() == lower:
             return p, []
+    by_number = _product_by_number_in_text(cleaned, products)
+    if by_number:
+        return by_number, []
     matches = _name_matches(cleaned, products)
     if not matches:
         # Customers and the Dialog-agent add everyday words ("det ASUS TUF B650-kortet").
