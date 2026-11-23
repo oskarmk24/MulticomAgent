@@ -1,5 +1,5 @@
 // The contract between the widget and whatever produces the answers.
-// Today that is src/mock/; later it is the FastAPI backend streaming the same events over SSE.
+// That is the FastAPI backend (backend/), streaming these events over SSE.
 
 export type Vare = {
   varenr: string;
@@ -53,7 +53,7 @@ export type VertConfig = {
   hentHandlevogn?: () => Vare[] | Promise<Vare[]>;
   /** Puts an item in the shop's own cart. Without it, product cards link to the product page. */
   leggIHandlevogn?: (varenr: string) => void | Promise<void>;
-  /** Base URL of the backend. Without it the widget uses made-up test answers. */
+  /** Base URL of the backend. Without it the widget cannot answer. */
   api?: string;
 };
 

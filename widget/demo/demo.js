@@ -1,7 +1,7 @@
 // Stands in for multicom.no's own cart, so the widget's integration hooks can be tried.
 // On the real site, Multicom would wire these two functions to their existing cart.
 import "./topp.js";
-import { demokatalog, finnVare, settKatalog } from "/src/mock/demokatalog.ts";
+import { demokatalog, finnVare, settKatalog } from "./produkter.ts";
 
 const NOKKEL = "mc-demo-handlevogn-v2";
 const ANTALL_NOKKEL = "mc-demo-antall-v1";
@@ -49,21 +49,18 @@ export const handlevogn = {
   tilbakestill: () => lagre([...START], {}),
 };
 
-// Test answers or the real backend. Without a choice the page uses the backend on localhost:8787
-// when it answers, else test answers. ?api=<url> picks a backend, ?api= picks test answers.
-// The choice is kept for the browser tab, so links between the demo pages keep it.
+// The backend: localhost:8787, or another one with ?api=<url>. The choice is kept for the
+// browser tab, so links between the demo pages keep it.
 const API_NOKKEL = "mc-demo-api";
 const STANDARD_API = "http://localhost:8787";
 const parametre = new URLSearchParams(location.search);
 try {
-  if (parametre.has("api")) sessionStorage.setItem(API_NOKKEL, parametre.get("api") ?? "");
+  if (parametre.get("api")) sessionStorage.setItem(API_NOKKEL, parametre.get("api"));
 } catch { /* demo only */ }
-let valg = null; // null: no choice, "": test answers, else a backend URL
-try { valg = sessionStorage.getItem(API_NOKKEL); } catch { valg = null; }
-let api = valg || undefined;
+let api = STANDARD_API;
+try { api = sessionStorage.getItem(API_NOKKEL) || STANDARD_API; } catch { /* demo only */ }
 
 // The integration contract: set before the widget script loads (and before the await below).
-// The widget reads `api` on every message, so setting it after the backend check still counts.
 window.MulticomVeilederConfig = {
   hentHandlevogn: () => handlevogn.varer(),
   leggIHandlevogn: async (varenr) => handlevogn.leggTil(varenr),
@@ -79,14 +76,8 @@ async function backendSvarer(url) {
     return false;
   }
 }
-const backendSjekk = valg === null ? backendSvarer(STANDARD_API) : Promise.resolve(false);
-
 // The catalogue: scraped multicom.no data when it exists locally, else made-up products (see vite.config.ts).
-const [svar, fantBackend] = await Promise.all([fetch("/demo/katalog.json").then((r) => r.json()), backendSjekk]);
-if (fantBackend) {
-  api = STANDARD_API;
-  window.MulticomVeilederConfig.api = api;
-}
+const [svar, fantBackend] = await Promise.all([fetch("/demo/katalog.json").then((r) => r.json()), backendSvarer(api)]);
 settKatalog(svar.produkter);
 export const datakilde = svar.kilde;
 export const ekteData = svar.kilde === "data_test.json";
@@ -101,20 +92,13 @@ function feilBygg() {
 }
 START = feilBygg();
 
-const bryter = document.querySelector("[data-svarkilde]");
-if (bryter) {
-  const lenke = document.createElement("a");
-  const ny = new URLSearchParams(location.search);
-  ny.set("api", api ? "" : STANDARD_API);
-  lenke.href = `${location.pathname}?${ny}`;
-  lenke.textContent = api ? "Bytt til testsvar" : "Bytt til backend";
+const kildeinfo = document.querySelector("[data-svarkilde]");
+if (kildeinfo) {
   const data = ekteData ? `${demokatalog.length} produkter hentet fra multicom.no` : "oppdiktede demoprodukter";
-  const kilde = api
+  const kilde = fantBackend
     ? `backend (${api})`
-    : valg === null
-      ? `testsvar, fordi backend ikke svarer på ${STANDARD_API}. Start alt med ./start.sh`
-      : "testsvar";
-  bryter.append(`Data: ${data}. Svar: ${kilde}. `, lenke);
+    : `backend svarer ikke på ${api}, så panelet kan ikke svare. Start alt med ./start.sh og last siden på nytt`;
+  kildeinfo.append(`Data: ${data}. Svar: ${kilde}.`);
 }
 
 /** Total and VAT the way multicom.no shows them: prices include 25 % VAT, so VAT is a fifth of the total. */

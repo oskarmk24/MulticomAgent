@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Blokk, Inngang, Kontekst, Melding, Tidligere, VertConfig } from "./typer";
 import { byggKontekst } from "./kontekst";
-import { brukerTestsvar, hentSvar } from "./svarkilde";
+import { hentSvar } from "./svarkilde";
 import { BlokkVisning } from "./blokker/Blokker";
 
 export type ApneDetalj = { inngang: Inngang };
@@ -203,7 +203,6 @@ export function Panel({ buss, config }: { buss: EventTarget; config: VertConfig 
           </button>
         </form>
         <p class="fot">
-          {brukerTestsvar(config) ? "Testsvar: ikke koblet til produktdata ennå. " : ""}
           Svarene bygger på Multicoms produktdata. Er du usikker, spør kundeservice.
         </p>
       </aside>

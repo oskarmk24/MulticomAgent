@@ -12,6 +12,9 @@
       <p>Denne siden laster bare <code>dist/kjopsveileder.js</code> med én vanlig &lt;script&gt;-tagg, slik Multicom ville gjort. Kjør <code>npm run build</code> først.</p>
       <mc-veileder-knapp inngang="generell"></mc-veileder-knapp>
     </main>
+    <script>
+      window.MulticomVeilederConfig = { api: "http://localhost:8787" };
+    </script>
     <script src="/dist/kjopsveileder.js" defer></script>
   </body>
 </html>

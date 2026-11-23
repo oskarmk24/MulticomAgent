@@ -1,32 +1,19 @@
 import type { Hendelse, Kontekst, Tidligere, VertConfig } from "./typer";
-import { testsvar } from "./mock/testsvar";
 
 /**
- * The one seam between the widget and the agents.
- * Without `config.api` the answers are made-up test answers; with it, the widget reads the
- * same events from the backend (backend/) as a server-sent event stream.
+ * The one seam between the widget and the agents: reads the answer from the backend (backend/)
+ * as a server-sent event stream. Without `config.api` there is nothing to ask, and the panel
+ * shows its usual error message.
  */
-export function hentSvar(
+export async function* hentSvar(
   melding: string | null,
   kontekst: Kontekst,
   historikk: Tidligere[],
   config: VertConfig,
   signal?: AbortSignal,
 ): AsyncGenerator<Hendelse> {
-  if (!config.api) return testsvar(melding, kontekst, signal);
-  return fraBackend(config.api, melding, kontekst, historikk, signal);
-}
-
-export const brukerTestsvar = (config: VertConfig) => !config.api;
-
-async function* fraBackend(
-  api: string,
-  melding: string | null,
-  kontekst: Kontekst,
-  historikk: Tidligere[],
-  signal?: AbortSignal,
-): AsyncGenerator<Hendelse> {
-  const svar = await fetch(`${api.replace(/\/$/, "")}/chat`, {
+  if (!config.api) throw new Error("MulticomVeilederConfig.api mangler: widgeten vet ikke hvor backend er");
+  const svar = await fetch(`${config.api.replace(/\/$/, "")}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({ melding, kontekst, historikk: historikk.slice(-20) }),

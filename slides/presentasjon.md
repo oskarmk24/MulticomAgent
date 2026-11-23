@@ -123,7 +123,7 @@ DEMO (1–2 min):
 1. Åpne http://localhost:5173/demo/produkt.html, prosessoren i9-14900KF.
 2. Trykk «Spør om produktet». Panelet åpner blankt. Skriv «Hvilke hovedkort passer?».
 3. Vis stegene som vises mens den jobber, og produktkortene.
-Viktig: med lokal modell (Gemma) tar svaret 30–90 sekunder. Bruk hostet modell (LLM_PROVIDER=anthropic) til demoen, eller kjør spørsmålet én gang før presentasjonen og vis svaret derfra. Ikke vis testsvar som om de var ekte.
+Viktig: med lokal modell (Gemma) tar svaret 30–90 sekunder. Bruk hostet modell (LLM_PROVIDER=anthropic) til demoen, eller kjør spørsmålet én gang før presentasjonen og vis svaret derfra.
 -->
 
 ---

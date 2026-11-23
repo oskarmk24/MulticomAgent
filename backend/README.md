@@ -9,7 +9,7 @@ pip install -r backend/requirements.txt          # fra repo-roten, i .venv
 uvicorn kjopsveileder.api:app --app-dir backend --port 8787
 ```
 
-Åpne testsiden med backend slått på: <http://localhost:5173/demo/produkt.html?api=http://localhost:8787>. Lenken i det gule banneret bytter mellom testsvar og backend.
+Åpne testsiden med backend slått på: <http://localhost:5173/demo/produkt.html?api=http://localhost:8787>. Det gule banneret viser om backend svarer.
 
 Testene bruker en skriptet modell og beviser koblingene, ikke hvordan en ekte modell oppfører seg:
 

@@ -77,7 +77,7 @@ Produktsøket bruker fortsatt `bge-m3` i Ollama. Uten Ollama, sett `SOK=ord` for
 | Windows: `python` åpner Microsoft Store | Installer Python fra python.org med **Add to PATH**, og start PowerShell på nytt |
 | Mac: «permission denied: ./start.sh» | Kjør `chmod +x start.sh` én gang |
 | Svarene kommer aldri | Sjekk at Ollama-appen kjører og at `ollama list` viser begge modellene |
-| Panelet svarer med testsvar | Backend kjører ikke, så testsiden bruker ferdige eksempelsvar. Banneret øverst sier det. Start med `./start.sh`, eller trykk «Bytt til backend» hvis backend kjører på en annen adresse |
+| Panelet sier «Beklager, noe gikk galt» | Backend kjører ikke. Banneret øverst sier det. Start med `./start.sh` og last siden på nytt, eller legg til `?api=<adresse>` hvis backend kjører et annet sted |
 
 ## Avtalen med Multicom
 

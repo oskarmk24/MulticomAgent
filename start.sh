@@ -63,7 +63,7 @@ if MODELLER="$(curl -fsS -m 3 "$OLLAMA/api/tags" 2>/dev/null)"; then
     fi
   done
 else
-  gul "Ollama svarer ikke på $OLLAMA. Start Ollama-appen. Uten den virker bare testsvarene og sjekken av handlevogna."
+  gul "Ollama svarer ikke på $OLLAMA. Start Ollama-appen. Uten den virker bare sjekken av handlevogna."
 fi
 if [ "$LEVERANDOR" = "anthropic" ] && [ -z "$(fra_env ANTHROPIC_API_KEY)" ]; then
   gul "LLM_PROVIDER=anthropic, men ANTHROPIC_API_KEY er tom i .env."

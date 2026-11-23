@@ -1,6 +1,6 @@
 # Kjøpsveileder-widget
 
-Kjøpsveilederen som et skript Multicom kan lime inn på multicom.no. Den åpner et panel fra høyre i Multicoms eget design. Uten `api` svarer den med **testsvar** (`src/mock/`); med `api` snakker den med [backend](../backend/README.md). På testsidene bytter lenken i det gule banneret mellom de to.
+Kjøpsveilederen som et skript Multicom kan lime inn på multicom.no. Den åpner et panel fra høyre i Multicoms eget design, og svarene kommer fra [backend](../backend/README.md). Testsidene bruker backend på `localhost:8787`, eller en annen med `?api=<adresse>`. Det gule banneret sier fra hvis backend ikke svarer.
 
 ## Kjør
 
@@ -32,7 +32,7 @@ Produktene kommer fra samme fil som backend leser, servert av Vite på `/demo/ka
    window.MulticomVeilederConfig = {
      hentHandlevogn: () => [{ varenr, navn, pris }],   // det som ligger i handlevogna
      leggIHandlevogn: async (varenr) => { /* Multicoms egen handlevogn */ },
-     api: "https://<vår-tjeneste>",                      // uten denne: testsvar
+     api: "https://<vår-tjeneste>",                      // backend; uten denne kan panelet ikke svare
    };
    ```
 
@@ -45,8 +45,7 @@ Alt tegnes i Shadow DOM, så CSS-en til nettbutikken og widgeten påvirker ikke 
 | Fil | Hva |
 |---|---|
 | `src/typer.ts` | Kontrakten: svarblokker (`tekst`, `produktkort`, `kompatibilitet`, `forslag`, `kundeservice`) og hendelser (`trinn`, `blokk`, `ferdig`) |
-| `src/svarkilde.ts` | Eneste sted svar hentes. Testsvar nå, SSE fra `POST {api}/chat` når `api` er satt |
+| `src/svarkilde.ts` | Eneste sted svar hentes: SSE fra `POST {api}/chat` |
 | `src/kontekst.ts` | Leser produkt fra siden og handlevogn fra vertssiden |
 | `src/Panel.tsx`, `src/blokker/` | Panelet og visningen av hver blokk |
-| `src/mock/` | Testsvar og demokatalog. Slettes når backend er på plass |
-| `demo/` | Lokale testsider |
+| `demo/` | Lokale testsider. `demo/produkter.ts` gjør produktdataene om til varer for sidene |

@@ -1,9 +1,8 @@
-import type { Vare } from "../typer";
+import type { Vare } from "../src/typer";
 
-// The catalogue the test answers talk about. It is not bundled: the demo pages fetch it from
+// The products the demo pages show. Not part of the widget: the pages fetch them from
 // /demo/katalog.json (the scraped multicom.no data when it exists locally, else made-up products)
-// and hand it over with settKatalog, so test answers and backend answers use the same products.
-// Without it, the test answers have no product data.
+// and hand them over with settKatalog, so the pages and the backend use the same products.
 
 /** One product as the scraper writes it (and as backend/kjopsveileder/katalog.py reads it). */
 export type Raa = {

@@ -77,7 +77,7 @@ try {
     if (-not ($navn | Where-Object { $_ -like "$modell*" })) { Gul "Ollama mangler modellen $modell. Last den ned med:  ollama pull $modell" }
   }
 } catch {
-  Gul "Ollama svarer ikke på $ollama. Start Ollama-appen. Uten den virker bare testsvarene og sjekken av handlevogna."
+  Gul "Ollama svarer ikke på $ollama. Start Ollama-appen. Uten den virker bare sjekken av handlevogna."
 }
 if ($leverandor -eq "anthropic" -and -not (FraEnv "ANTHROPIC_API_KEY" "")) { Gul "LLM_PROVIDER=anthropic, men ANTHROPIC_API_KEY er tom i .env." }
 
