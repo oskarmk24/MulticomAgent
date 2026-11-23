@@ -1,7 +1,7 @@
-from kjopsveileder.katalog import JsonKatalog, Produkt
+from kjopsveileder.katalog import DEMOKATALOG, JsonKatalog, Produkt
 from kjopsveileder.kompatibilitet import sjekk_bygg
 
-K = JsonKatalog()
+K = JsonKatalog(DEMOKATALOG)  # fixed made-up products, so the tests never depend on scraped data
 
 
 def p(varenr: str) -> Produkt:

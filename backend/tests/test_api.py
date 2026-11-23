@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kjopsveileder import api
-from kjopsveileder.katalog import JsonKatalog
+from kjopsveileder.katalog import DEMOKATALOG, JsonKatalog
 from kjopsveileder.sprakmodell import Tur, Verktoykall
 
 
@@ -39,7 +39,7 @@ class IngenModell:
 def klient():
     def lag(modell):
         api.app.dependency_overrides[api.sprakmodell] = lambda: modell
-        api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog()
+        api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog(DEMOKATALOG)
         return TestClient(api.app)
 
     yield lag
@@ -181,3 +181,22 @@ def test_samme_sjekk_vises_bare_en_gang(klient):
     kontekst = {"inngang": "produkt", "produkt": vare("MC-CPU-008"), "handlevogn": [vare("MC-MB-001")]}
     h = hendelser(klient(modell).post("/chat", json={"melding": "Passer de?", "kontekst": kontekst}))
     assert blokktyper(h).count("kompatibilitet") == 1
+
+
+def test_tekst_som_gjentar_forrige_runde_vises_bare_en_gang(klient):
+    modell = SkriptetModell([
+        ["Ja, de ", "passer.\n\n", Tur("Ja, de passer.\n\n", [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "MC-MB-007"}]})])],
+        ["Ja, de pas", "ser.", Tur("Ja, de passer.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer de?"}))
+    assert synlig_tekst(h).count("Ja, de passer.") == 1
+
+
+def test_ny_tekst_etter_en_gjentakelse_vises(klient):
+    modell = SkriptetModell([
+        ["Ja, de passer.", Tur("Ja, de passer.", [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "MC-MB-007"}]})])],
+        ["Ja, de passer. ", "Vil du se kjølere?", Tur("Ja, de passer. Vil du se kjølere?", [])],
+    ])
+    tekst = synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Passer de?"})))
+    assert tekst.count("Ja, de passer.") == 1
+    assert tekst.endswith("Vil du se kjølere?")

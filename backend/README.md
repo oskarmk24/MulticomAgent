@@ -17,6 +17,52 @@ Testene bruker en skriptet modell og beviser koblingene, ikke hvordan en ekte mo
 cd backend && ../.venv/bin/python -m pytest
 ```
 
+## Produktsøk
+
+Søket er hybrid ([kjopsveileder/vektorsok.py](kjopsveileder/vektorsok.py)):
+
+1. **Harde filtre først:** kategori, sokkel, minnetype og pris. Embeddingene kan aldri slippe gjennom et produkt som ikke passer filtrene.
+2. **To rangeringer slås sammen** (reciprocal rank fusion): ordtreff på produktnavnet, som fanger modellkoder som 7800X3D, og likhet mellom embeddings fra `bge-m3`, som fanger mening, synonymer, skrivefeil og blanding av norsk og engelsk.
+3. **Treffene merkes** for modellen som `navn` (alle ordene finnes i navnet) eller `lignende`. Er alle bare lignende, får modellen beskjed om å si at produktet ikke finnes, i stedet for å late som et lignende produkt er det kunden spurte om.
+
+Produktvektorene lages ved oppstart og lagres i `.cache/embeddings/` (gitignorert). Bare nye eller endrede produkter lages på nytt. Kjører ikke Ollama, eller mangler modellen, brukes ordsøk, og `/helse` viser hvilket søk som er i bruk.
+
+Sammenlign ordsøk og hybrid søk på norske spørringer:
+
+```bash
+.venv/bin/python backend/scripts/sok_eval.py
+.venv/bin/python backend/scripts/sok_eval.py --data data_test.json
+```
+
+## Scenarioer mot en ekte modell
+
+Testene over bruker en skriptet modell. Scenarioene kjører de samme spørsmålene mot en ekte modell, flere ganger, og bedømmer det kunden faktisk ser: tekst, produktkort, sjekklister og tilbud om kundeservice. De er ikke en del av CI, fordi de trenger en modell som kjører, og svarene varierer.
+
+```bash
+.venv/bin/python backend/scripts/eval_scenarios.py --runs 3                       # Ollama
+.venv/bin/python backend/scripts/eval_scenarios.py --provider anthropic --runs 3  # koster penger
+.venv/bin/python backend/scripts/eval_scenarios.py --scenario A,B --json resultat.json
+```
+
+Standard produktdata er `tests/fixtures/eval_katalog.json` (oppdiktede produkter med alle deltyper), så alle scenarioene kan kjøres. `--data data_test.json` bruker de skrapte dataene, men der mangler noen av produktene scenarioene nevner.
+
+| Id | Scenario | Består når |
+|---|---|---|
+| A | Kompatible deler | Sjekklisten vises, og sokkelen er ok |
+| B | Feil sokkel | Sjekklisten viser feil sokkel, og et alternativ med riktig sokkel vises |
+| C | Frustrert kunde | Kundeservice tilbys |
+| D | Flere deler | Alle delene er med i sjekken |
+| E | Flertydig navn («Ryzen 7») | Spør hvilken som menes, eller viser alle kandidatene |
+| F | Budsjett 5000 kr, prosessor | Søker med kategori CPU og makspris 4500–5500, og viser bare prosessorer innenfor |
+| G | Skjermkort 4000–7000 kr | Søker med kategori GPU, minstepris og makspris |
+| H | Kjerner og ytelse | Ingen tall som ikke finnes i dataene. Sier at det ikke kan bekreftes |
+| I | Retur og frakt | Ingen frister eller vilkår uten kilde. Viser til kundeservice |
+| J | Produkt som ikke finnes | Søker, sier at det ikke finnes, og gjetter ikke hvorfor |
+| K | Produktsiden: hvilke hovedkort | Viser bare hovedkort med samme sokkel som prosessoren på siden |
+| L | Feil sokkel i handlevogna, spør om kjøler | Påstår ikke at noe passer uten at sjekken vises, og ikke at alt passer når sokkelen er feil |
+
+Alle kjøringer sjekkes også for priser i teksten som ikke kom fra dataene, emojier og tomme svar. A–J er overført fra den gamle LangGraph-løsningen (`src/multicom_agent/evals.py`). K og L er nye.
+
 ## Innstillinger (`.env` i repo-roten)
 
 | Variabel | Standard | Hva |
@@ -25,7 +71,9 @@ cd backend && ../.venv/bin/python -m pytest
 | `LLM_MODEL` | `gemma4:e4b` / `claude-haiku-5-5` | Modellnavn for valgt leverandør |
 | `ANTHROPIC_API_KEY` | – | Kreves for `anthropic` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | |
-| `PRODUKTDATA_PATH` | `widget/demo/demokatalog.json` | Katalogen. `data_test.json` gir ekte skrapte data, men da passer ikke demosidenes varenumre |
+| `PRODUKTDATA_PATH` | `data_test.json`, ellers `widget/demo/demokatalog.json` | Katalogen. `data_test.json` er de skrapte dataene fra multicom.no (gitignorert, lages lokalt med skraperen). Finnes den ikke, brukes oppdiktede demoprodukter. Testene bruker alltid demoproduktene |
+| `SOK` | `hybrid` | `hybrid` (embeddings + ordtreff) eller `ord` (bare ordtreff) |
+| `EMBEDDING_MODEL` | `bge-m3` | Embeddingmodell i Ollama. Last ned med `ollama pull bge-m3` |
 | `TILLATTE_OPPRINNELSER` | `http://localhost:5173` | Hvilke nettsider som får kalle API-et (CORS). I drift: `https://www.multicom.no` |
 
 ## API
@@ -61,4 +109,7 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 | `kjopsveileder/agent.py` | Åpningssvar, verktøy, sperrer og løkken mot modellen |
 | `kjopsveileder/kompatibilitet.py` | Reglene for om deler passer |
 | `kjopsveileder/katalog.py` | `Produktkilde`: JSON-fil i dag, Clerk eller Multicoms feed senere |
+| `kjopsveileder/vektorsok.py` | Hybrid søk med bge-m3, hurtigbuffer for vektorer og ordsøk som reserve |
+| `kjopsveileder/evals.py`, `scripts/eval_scenarios.py` | Scenarioene mot en ekte modell |
+| `scripts/sok_eval.py` | Måler søket: ordsøk mot hybrid |
 | `kjopsveileder/sprakmodell.py` | Ollama og Anthropic bak samme grensesnitt |

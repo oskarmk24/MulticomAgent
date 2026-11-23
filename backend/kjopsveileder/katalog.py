@@ -13,7 +13,18 @@ from typing import Any, Optional, Protocol
 from .kontrakt import Vare
 
 REPO = Path(__file__).resolve().parents[2]
-STANDARD_DATA = REPO / "widget" / "demo" / "demokatalog.json"
+# Real product data scraped from multicom.no. Gitignored and made locally with the scraper,
+# under Multicom's agreement: only for this project, never committed or shared.
+SKRAPTE_DATA = REPO / "data_test.json"
+# Made-up products, committed. Used by the tests, and when the scraped file is missing.
+DEMOKATALOG = REPO / "widget" / "demo" / "demokatalog.json"
+
+
+def standard_datafil() -> Path:
+    if os.getenv("PRODUKTDATA_PATH"):
+        sti = Path(os.environ["PRODUKTDATA_PATH"])
+        return sti if sti.is_absolute() else REPO / sti
+    return SKRAPTE_DATA if SKRAPTE_DATA.exists() else DEMOKATALOG
 
 
 @dataclass(frozen=True)
@@ -63,6 +74,7 @@ class Produktkilde(Protocol):
         minnetype: Optional[str] = None,
         maks_pris: Optional[float] = None,
         antall: int = 8,
+        min_pris: Optional[float] = None,
     ) -> list[Produkt]: ...
 
 
@@ -72,9 +84,10 @@ def _norm(tekst: str) -> str:
 
 class JsonKatalog:
     def __init__(self, sti: Path | str | None = None):
-        sti = Path(sti or os.getenv("PRODUKTDATA_PATH") or STANDARD_DATA)
+        sti = Path(sti) if sti else standard_datafil()
         if not sti.is_absolute():
             sti = REPO / sti
+        self.kilde = sti
         rader = json.loads(sti.read_text(encoding="utf-8"))
         self.produkter = [
             Produkt(
@@ -109,6 +122,7 @@ class JsonKatalog:
         minnetype: Optional[str] = None,
         maks_pris: Optional[float] = None,
         antall: int = 8,
+        min_pris: Optional[float] = None,
     ) -> list[Produkt]:
         ord_ = [o for o in re.split(r"\s+", tekst.lower()) if len(o) > 1]
         treff: list[tuple[int, Produkt]] = []
@@ -120,6 +134,8 @@ class JsonKatalog:
             if minnetype and minnetype.upper() not in p.tekst("minnetype").upper():
                 continue
             if maks_pris is not None and p.pris > maks_pris:
+                continue
+            if min_pris is not None and p.pris < min_pris:
                 continue
             navn = p.navn.lower()
             poeng = sum(1 for o in ord_ if o in navn)

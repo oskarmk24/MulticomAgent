@@ -7,9 +7,10 @@
 """
 
 import ast
+from dataclasses import dataclass, field
 import json
 import re
-from typing import Any, AsyncIterator, Optional
+from typing import Any, AsyncIterator, Callable, Optional
 
 from .katalog import Produkt, Produktkilde
 from .kompatibilitet import Resultat, sjekk_bygg
@@ -51,6 +52,7 @@ VERKTOY = [
                 "sokkel": {"type": "string", "description": "F.eks. 'AM5' eller 'LGA 1700'"},
                 "minnetype": {"type": "string", "enum": ["DDR4", "DDR5"]},
                 "maks_pris": {"type": "number", "description": "Høyeste pris i kroner"},
+                "min_pris": {"type": "number", "description": "Laveste pris i kroner, når kunden oppgir et prisintervall"},
             },
         },
     ),
@@ -85,7 +87,7 @@ VERKTOY = [
     Verktoy(
         "sjekk_kompatibilitet",
         "Sjekk med faste regler om to eller flere produkter passer sammen. Resultatet vises for kunden. "
-        "Bruk dette ALLTID før du sier at noe passer eller ikke passer.",
+        "Bruk dette ALLTID før du sier at noe passer eller ikke passer. Varenumrene finner du med sok_produkter.",
         {
             "type": "object",
             "properties": {"varenr": {"type": "array", "items": {"type": "string"}, "minItems": 2}},
@@ -104,7 +106,10 @@ SYSTEM = """Du er Multicoms kjøpsveileder i nettbutikken. Du hjelper kunder å 
 
 Regler:
 - Skriv kort og vennlig på norsk bokmål: 1–3 setninger. Ingen overskrifter eller lister med mindre kunden ber om det.
+- Kunden kjenner ikke varenumre. Nevner kunden et produkt ved navn, finn det selv med sok_produkter (tekst = navnet). Be aldri kunden om varenummer.
+- Passer navnet kunden skrev med flere produkter (f.eks. «Ryzen 7»), spør hvilket av dem kunden mener, og nevn dem. Ikke velg ett selv.
 - Anbefal bare produkter du har funnet med sok_produkter eller hent_produkt. Vis dem med vis_produkter.
+- Finner du ikke et produkt, si at det ikke finnes i sortimentet nå. Ikke gjett hvorfor, for eksempel at det ikke er lansert.
 - Skriv aldri priser eller varenumre i teksten. Det står på produktkortene.
 - Kall verktøyene som verktøy. Skriv aldri et verktøykall som tekst.
 - Før du sier at deler passer eller ikke passer sammen, bruk sjekk_kompatibilitet. Gjengi ikke hvert punkt, kunden ser dem.
@@ -151,19 +156,37 @@ def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
         TrinnHendelse(tekst="Sjekker at delene passer sammen"),
         BlokkHendelse(blokk=kompatibilitet_blokk(res)),
     ]
+    alternativer, _ = _riktig_sokkel(res, katalog, Vist())
+    hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
+    return hendelser
+
+
+@dataclass
+class Vist:
+    """What the customer has already been shown in this answer, so nothing is shown twice."""
+
+    sjekker: set[frozenset[str]] = field(default_factory=set)
+    kort: set[str] = field(default_factory=set)
+
+
+def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
+    """When the CPU and motherboard do not fit, show motherboards that do. Decided in code, because
+    a small model often explains the problem well but forgets to offer a way out."""
     cpu = next((p for p in res.sjekket if p.kategori == "CPU"), None)
     hk = next((p for p in res.sjekket if p.kategori == "Hovedkort"), None)
-    sokkel_feil = any(pk.tittel == "Prosessor og hovedkort" and pk.status == "feil" for pk in res.punkter)
-    if sokkel_feil and cpu and hk:
-        alternativer = [p for p in katalog.sok(kategori="Hovedkort", sokkel=cpu.tekst("socket_type"), antall=2)]
-        hendelser.append(BlokkHendelse(blokk=TekstBlokk(tekst=f"**{hk.navn}** passer ikke med prosessoren. Disse hovedkortene har riktig sokkel:")))
-        hendelser += [
-            BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}"))
-            for p in alternativer
-        ]
-    else:
-        hendelser.append(BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering())))
-    return hendelser
+    if not (cpu and hk and any(pk.tittel == "Prosessor og hovedkort" and pk.status == "feil" for pk in res.punkter)):
+        return [], ""
+    alternativer = [p for p in katalog.sok(kategori="Hovedkort", sokkel=cpu.tekst("socket_type"), antall=4) if p.id not in vist.kort][:2]
+    if not alternativer:
+        return [], ""
+    vist.kort.update(p.id for p in alternativer)
+    hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=f"**{hk.navn}** passer ikke med prosessoren. Disse hovedkortene har riktig sokkel:"))]
+    hendelser += [
+        BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}"))
+        for p in alternativer
+    ]
+    til_modellen = f" Kunden har allerede fått vist hovedkort med riktig sokkel: {', '.join(p.navn for p in alternativer)}. Ikke vis dem på nytt."
+    return hendelser, til_modellen
 
 
 def _apning(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
@@ -190,7 +213,17 @@ KUNDESERVICE = KundeserviceBlokk(tekst="Jeg kan sende samtalen videre til kundes
 
 # ---------- tools ----------
 
-def _utfor(kall: Verktoykall, katalog: Produktkilde, viste_sjekker: set[frozenset[str]]) -> tuple[Optional[str], list[Hendelse], str]:
+def _ord(tekst: str) -> set[str]:
+    """Whole words, so "Ryzen 7" does not match "Ryzen 5 7600X" through the 7 in 7600X."""
+    return {o for o in re.split(r"[\s,\-/()]+", tekst.lower()) if o}
+
+
+def _utfor(
+    kall: Verktoykall,
+    katalog: Produktkilde,
+    vist: Vist,
+    melding: str = "",
+) -> tuple[Optional[str], list[Hendelse], str]:
     """Returns (step shown to the customer, blocks for the customer, result for the model)."""
     a = kall.argumenter or {}
     if kall.navn == "sok_produkter":
@@ -200,9 +233,36 @@ def _utfor(kall: Verktoykall, katalog: Produktkilde, viste_sjekker: set[frozense
             sokkel=a.get("sokkel"),
             minnetype=a.get("minnetype"),
             maks_pris=a.get("maks_pris"),
+            min_pris=a.get("min_pris"),
         )
         hva = " ".join(str(x) for x in (a.get("kategori"), a.get("sokkel"), a.get("tekst")) if x) or "produkter"
-        return f"Søker etter {hva}", [], json.dumps([p.kort() for p in treff], ensure_ascii=False)
+        navn = str(a.get("tekst") or "").strip()
+        rader = [p.kort() for p in treff]
+        if navn:
+            # The search also returns products that are only similar (meaning, typos), so the model
+            # is told which hits actually carry every word it searched for.
+            for rad, p in zip(rader, treff):
+                rad["treff"] = "navn" if _ord(navn) <= _ord(p.navn) else "lignende"
+        resultat = json.dumps(rader, ensure_ascii=False)
+        if navn and treff and all(r["treff"] == "lignende" for r in rader):
+            resultat += (
+                f"\nMERK: Ingen produktnavn har alle ordene i «{navn}». Treffene over er de som ligner mest. "
+                "Er det tydelig at kunden mente ett av dem (for eksempel en skrivefeil), bruk det. "
+                f"Ellers: si at «{navn}» ikke finnes i sortimentet nå, og tilby gjerne et av de lignende."
+            )
+        if navn and navn.lower() in melding.lower():
+            # The customer named a product. The search ranks any word match, so only products whose
+            # name has every word count; if several do, the name is ambiguous and a small model
+            # tends to pick one.
+            ord_ = _ord(navn)
+            alle_ord = [p for p in treff if ord_ <= _ord(p.navn)]
+            if len(alle_ord) > 1:
+                resultat += (
+                    f"\nMERK: «{navn}», som kunden skrev, passer med {len(alle_ord)} produkter: "
+                    f"{', '.join(p.navn for p in alle_ord)}. "
+                    "Spør kunden hvilket av dem som menes før du sjekker eller anbefaler."
+                )
+        return f"Søker etter {hva}", [], resultat
 
     if kall.navn == "hent_produkt":
         p = katalog.hent(str(a.get("varenr", "")))
@@ -216,6 +276,9 @@ def _utfor(kall: Verktoykall, katalog: Produktkilde, viste_sjekker: set[frozense
             if p is None:
                 ukjente.append(str(rad.get("varenr")))
                 continue
+            if p.id in vist.kort:
+                continue
+            vist.kort.add(p.id)
             hendelser.append(BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=rad.get("begrunnelse"))))
         svar = f"Viste {len(hendelser)} produktkort."
         if ukjente:
@@ -227,7 +290,7 @@ def _utfor(kall: Verktoykall, katalog: Produktkilde, viste_sjekker: set[frozense
         for nr in a.get("varenr") or []:
             p = katalog.hent(str(nr))
             (produkter.append(p) if p else ukjente.append(str(nr)))
-        return _sjekk(produkter, ukjente, viste_sjekker)
+        return _sjekk(produkter, ukjente, katalog, vist)
 
     if kall.navn == "tilby_kundeservice":
         return None, [BlokkHendelse(blokk=KUNDESERVICE)], "Kunden har fått tilbud om kundeservice."
@@ -235,15 +298,16 @@ def _utfor(kall: Verktoykall, katalog: Produktkilde, viste_sjekker: set[frozense
     return None, [], f"Ukjent verktøy: {kall.navn}"
 
 
-def _sjekk(produkter: list[Produkt], ukjente: list[str], viste_sjekker: set[frozenset[str]]) -> tuple[Optional[str], list[Hendelse], str]:
+def _sjekk(produkter: list[Produkt], ukjente: list[str], katalog: Produktkilde, vist: Vist) -> tuple[Optional[str], list[Hendelse], str]:
     """Runs the rules and shows the checklist, unless the same parts were already shown in this answer."""
     res = sjekk_bygg(produkter, ukjente)
     resultat = json.dumps({"oppsummering": res.oppsummering(), "punkter": [pk.model_dump() for pk in res.punkter]}, ensure_ascii=False)
     nokkel = frozenset([p.id for p in produkter] + ukjente)
-    if nokkel in viste_sjekker:
+    if nokkel in vist.sjekker:
         return None, [], resultat + " (Allerede vist for kunden.)"
-    viste_sjekker.add(nokkel)
-    return "Sjekker at delene passer sammen", [BlokkHendelse(blokk=kompatibilitet_blokk(res))], resultat
+    vist.sjekker.add(nokkel)
+    alternativer, til_modellen = _riktig_sokkel(res, katalog, vist)
+    return "Sjekker at delene passer sammen", [BlokkHendelse(blokk=kompatibilitet_blokk(res)), *alternativer], resultat + til_modellen
 
 
 def _produkter_i_kontekst(k: Kontekst, katalog: Produktkilde) -> tuple[list[Produkt], list[str]]:
@@ -263,6 +327,34 @@ def _produkter_i_kontekst(k: Kontekst, katalog: Produktkilde) -> tuple[list[Prod
 SPOR_OM_PASSFORM = re.compile(r"passer|kompatib|funker sammen|fungerer sammen|handlevogn", re.I)
 PASTAND_OM_PASSFORM = re.compile(r"passer|kompatib|fungerer (fint )?sammen|funker sammen", re.I)
 VERKTOYNAVN = [v.navn for v in VERKTOY]
+
+
+class Gjentakelsesfilter:
+    """Small local models often repeat, word for word, the text they wrote together with their last
+    tool call. Text in a new round is held back while it still matches the previous round's text,
+    and dropped if it never says anything new."""
+
+    def __init__(self, forrige: str) -> None:
+        self.forrige = " ".join(forrige.split())
+        self.buffer = ""
+        self.ny = not self.forrige
+
+    def mat(self, biter: str) -> str:
+        if self.ny:
+            return biter
+        self.buffer += biter
+        if self.forrige.startswith(" ".join(self.buffer.split())):
+            return ""
+        self.ny = True
+        ut, self.buffer = self.buffer, ""
+        normalisert = " ".join(ut.split())
+        if normalisert.startswith(self.forrige) and len(normalisert) > len(self.forrige):
+            # The whole previous text was repeated before something new: show only the new part.
+            return "\n\n" + normalisert[len(self.forrige):].lstrip()
+        return ut
+
+    def slutt(self) -> str:
+        return ""  # Whatever is still held back only repeated the previous round.
 
 
 class Tekstfilter:
@@ -349,7 +441,16 @@ def _historikk(f: ChatForesporsel) -> list[Melding]:
 
 # ---------- the loop ----------
 
-async def svar(f: ChatForesporsel, katalog: Produktkilde, modell: Sprakmodell) -> AsyncIterator[Hendelse]:
+VerktoyLogg = Callable[[Verktoykall, str], None]
+
+
+async def svar(
+    f: ChatForesporsel,
+    katalog: Produktkilde,
+    modell: Sprakmodell,
+    logg: Optional[VerktoyLogg] = None,
+) -> AsyncIterator[Hendelse]:
+    """`logg` is told about every tool call that ran and what it returned (used by the scenario evals)."""
     if f.melding is None:
         for h in _apning(f.kontekst, katalog):
             yield h
@@ -363,7 +464,7 @@ async def svar(f: ChatForesporsel, katalog: Produktkilde, modell: Sprakmodell) -
 
     kontekst_tekst = _kontekst_tekst(f.kontekst, katalog)
     meldinger = _historikk(f)
-    viste_sjekker: set[frozenset[str]] = set()
+    vist = Vist()
     noe_vist = False
     all_tekst = ""
 
@@ -371,7 +472,7 @@ async def svar(f: ChatForesporsel, katalog: Produktkilde, modell: Sprakmodell) -
     # and the model is told the result instead of being trusted to ask for it.
     i_kontekst, ukjente_i_kontekst = _produkter_i_kontekst(f.kontekst, katalog)
     if SPOR_OM_PASSFORM.search(f.melding) and len(i_kontekst) + len(ukjente_i_kontekst) >= 2:
-        trinn, hendelser, resultat = _sjekk(i_kontekst, ukjente_i_kontekst, viste_sjekker)
+        trinn, hendelser, resultat = _sjekk(i_kontekst, ukjente_i_kontekst, katalog, vist)
         if trinn:
             yield TrinnHendelse(tekst=trinn)
         for h in hendelser:
@@ -381,13 +482,15 @@ async def svar(f: ChatForesporsel, katalog: Produktkilde, modell: Sprakmodell) -
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 
+    forrige_tekst = ""
     for _ in range(MAKS_RUNDER):
         tur: Optional[Tur] = None
         filter_ = Tekstfilter()
+        gjentakelse = Gjentakelsesfilter(forrige_tekst)
         async for del_ in modell.tur(system, meldinger, VERKTOY):
             if isinstance(del_, Tur):
                 tur = del_
-            elif del_ and (synlig := filter_.mat(del_)):
+            elif del_ and (synlig := filter_.mat(gjentakelse.mat(del_))):
                 noe_vist = True
                 yield TekstDeltaHendelse(tekst=synlig)
         if rest := filter_.slutt():
@@ -395,13 +498,16 @@ async def svar(f: ChatForesporsel, katalog: Produktkilde, modell: Sprakmodell) -
             yield TekstDeltaHendelse(tekst=rest)
         if tur is not None:
             all_tekst += tur.tekst
+            forrige_tekst = tur.tekst or forrige_tekst
 
         kall = (tur.verktoykall if tur else []) or filter_.kall()
         if not kall:
             break
         meldinger.append(Melding(rolle="assistant", tekst=tur.tekst if tur else "", verktoykall=kall))
         for k in kall:
-            trinn, hendelser, resultat = _utfor(k, katalog, viste_sjekker)
+            trinn, hendelser, resultat = _utfor(k, katalog, vist, f.melding)
+            if logg:
+                logg(k, resultat)
             if trinn:
                 yield TrinnHendelse(tekst=trinn)
             for h in hendelser:
@@ -411,9 +517,12 @@ async def svar(f: ChatForesporsel, katalog: Produktkilde, modell: Sprakmodell) -
         if not (tur and tur.verktoykall):
             break  # Calls rescued from text are shown, but the small model gets no further round.
 
-    # The model said something fits without the rules having been asked: run them and show the truth.
-    if not viste_sjekker and PASTAND_OM_PASSFORM.search(all_tekst) and len(i_kontekst) + len(ukjente_i_kontekst) >= 2:
-        trinn, hendelser, _ = _sjekk(i_kontekst, ukjente_i_kontekst, viste_sjekker)
+    # The model said something fits, but no check covered everything on the page and in the cart
+    # (none at all, or one that left parts out): run the rules on all of it and show the truth.
+    alt_i_kontekst = {p.id for p in i_kontekst} | set(ukjente_i_kontekst)
+    dekket = any(alt_i_kontekst <= s for s in vist.sjekker)
+    if not dekket and PASTAND_OM_PASSFORM.search(all_tekst) and len(alt_i_kontekst) >= 2:
+        trinn, hendelser, _ = _sjekk(i_kontekst, ukjente_i_kontekst, katalog, vist)
         yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
         yield BlokkHendelse(blokk=TekstBlokk(tekst="Her er hva reglene våre sier om delene dine:"))
         for h in hendelser:

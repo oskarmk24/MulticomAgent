@@ -18,9 +18,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from .agent import svar
-from .katalog import JsonKatalog, Produktkilde
+from .katalog import Produktkilde
 from .kontrakt import BlokkHendelse, ChatForesporsel, FerdigHendelse, TekstBlokk
 from .sprakmodell import Sprakmodell, lag_sprakmodell
+from .vektorsok import lag_katalog
 
 load_dotenv()
 logg = logging.getLogger("kjopsveileder")
@@ -37,7 +38,11 @@ app.add_middleware(
 
 @lru_cache
 def katalog() -> Produktkilde:
-    return JsonKatalog()
+    k = lag_katalog()
+    # Embed the products once at start-up (cached on disk), not during a customer's first question.
+    if hasattr(k, "produktvektorer"):
+        k.produktvektorer()
+    return k
 
 
 @lru_cache
@@ -47,7 +52,7 @@ def sprakmodell() -> Sprakmodell:
 
 @app.get("/helse")
 def helse(k: Produktkilde = Depends(katalog), m: Sprakmodell = Depends(sprakmodell)) -> dict:
-    return {"ok": True, "modell": m.navn, "produkter": len(getattr(k, "produkter", []))}
+    return {"ok": True, "modell": m.navn, "produkter": len(getattr(k, "produkter", [])), "kilde": getattr(getattr(k, "kilde", None), "name", None), "sok": getattr(k, "beskrivelse", "ordsøk")}
 
 
 @app.post("/chat")

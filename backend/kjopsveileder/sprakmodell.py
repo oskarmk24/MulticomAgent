@@ -149,10 +149,10 @@ class OllamaModell:
         yield Tur(tekst=tekst, verktoykall=kall)
 
 
-def lag_sprakmodell() -> Sprakmodell:
-    leverandor = (os.getenv("LLM_PROVIDER") or "ollama").strip().lower()
+def lag_sprakmodell(leverandor: Optional[str] = None, modell: Optional[str] = None) -> Sprakmodell:
+    leverandor = (leverandor or os.getenv("LLM_PROVIDER") or "ollama").strip().lower()
     if leverandor == "anthropic":
-        return AnthropicModell()
+        return AnthropicModell(modell)
     if leverandor == "ollama":
-        return OllamaModell()
+        return OllamaModell(modell)
     raise ValueError(f"Ukjent LLM_PROVIDER: {leverandor!r}. Bruk 'ollama' eller 'anthropic'.")
