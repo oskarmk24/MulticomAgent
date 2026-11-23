@@ -71,6 +71,7 @@ Alle kjøringer sjekkes også for priser i teksten som ikke kom fra dataene, emo
 | `LLM_MODEL` | `gemma4:e4b` / `claude-haiku-5-5` | Modellnavn for valgt leverandør |
 | `ANTHROPIC_API_KEY` | – | Kreves for `anthropic` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | |
+| `OLLAMA_KEEP_ALIVE` | `60m` | Hvor lenge Ollama holder modellene i minnet etter siste spørsmål |
 | `PRODUKTDATA_PATH` | `data_test.json`, ellers `widget/demo/demokatalog.json` | Katalogen. `data_test.json` er de skrapte dataene fra multicom.no (gitignorert, lages lokalt med skraperen). Finnes den ikke, brukes oppdiktede demoprodukter. Testene bruker alltid demoproduktene |
 | `SOK` | `hybrid` | `hybrid` (embeddings + ordtreff) eller `ord` (bare ordtreff) |
 | `EMBEDDING_MODEL` | `bge-m3` | Embeddingmodell i Ollama. Last ned med `ollama pull bge-m3` |

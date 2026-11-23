@@ -44,7 +44,7 @@ class OllamaEmbedder:
         ut: list[list[float]] = []
         with httpx.Client(timeout=httpx.Timeout(120, connect=5)) as klient:
             for i in range(0, len(tekster), 64):
-                svar = klient.post(f"{self.base_url}/api/embed", json={"model": self.modell, "input": tekster[i : i + 64]})
+                svar = klient.post(f"{self.base_url}/api/embed", json={"model": self.modell, "input": tekster[i : i + 64], "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE") or "60m"})
                 svar.raise_for_status()
                 ut += svar.json()["embeddings"]
         return _normaliser(np.asarray(ut, dtype=np.float32))

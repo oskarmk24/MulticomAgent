@@ -92,7 +92,7 @@ def _sokkel(katalog: Produktkilde, varenr: str) -> str:
 
 
 def _punkt(sjekk: dict[str, Any], tittel: str) -> Optional[dict[str, Any]]:
-    return next((p for p in sjekk["punkter"] if p["tittel"] == tittel), None)
+    return next((p for p in sjekk["punkter"] if p["tittel"].endswith(tittel)), None)
 
 
 def _alle_produkter(katalog: Produktkilde) -> list[Produkt]:

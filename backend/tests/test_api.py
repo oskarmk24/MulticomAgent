@@ -91,8 +91,10 @@ def test_produktkort_far_pris_fra_katalogen_ikke_fra_modellen(klient):
     h = hendelser(klient(modell).post("/chat", json={"melding": "Hvilke hovedkort passer?", "kontekst": kontekst}))
 
     typer = [e["type"] if e["type"] != "blokk" else e["blokk"]["type"] for e in h]
-    assert typer == ["tekst_delta", "tekst_delta", "trinn", "produktkort", "tekst_delta", "ferdig"]
-    kort = h[3]["blokk"]
+    # Text arrives a sentence at a time, so count runs of text, not the pieces.
+    sammenslatt = [t for i, t in enumerate(typer) if not (t == "tekst_delta" and i and typer[i - 1] == "tekst_delta")]
+    assert sammenslatt == ["tekst_delta", "trinn", "produktkort", "tekst_delta", "ferdig"]
+    kort = next(e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort")
     assert kort["vare"]["pris"] == 2490 and kort["vare"]["lagerstatus"] == "På lager"
 
     # The model saw the product the customer is looking at, and the tool results.
@@ -200,3 +202,35 @@ def test_ny_tekst_etter_en_gjentakelse_vises(klient):
     tekst = synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Passer de?"})))
     assert tekst.count("Ja, de passer.") == 1
     assert tekst.endswith("Vil du se kjølere?")
+
+
+def test_modellens_sjekk_av_to_kjolere_sjekker_begge_og_spor_ikke_om_hovedkort(klient):
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "DEMO-KJ-01", "DEMO-KJ-02"]})])],
+        ["Begge passer.", Tur("Begge passer.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hvilken kjøler passer til i9?"}))
+    sjekk = next(e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "kompatibilitet")
+    titler = [p["tittel"] for p in sjekk["punkter"]]
+    assert "Demo Tower 140 luftkjøler: Kjøler og prosessor" in titler
+    assert "Demo Loop 360 vannkjøling: Kjøler og prosessor" in titler
+    assert not any("Prosessor og hovedkort" in t for t in titler)
+
+
+def test_nesten_lik_setning_i_neste_runde_vises_ikke(klient):
+    forste = "Ja, jeg fant en Noctua-kjøler som passer til prosessoren din. "
+    andre = "Ja, jeg fant to Noctua-kjølere som passer til prosessoren din. Den ene er bekreftet."
+    modell = SkriptetModell([
+        [forste, Tur(forste, [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "DEMO-KJ-01"}]})])],
+        [andre[:20], andre[20:], Tur(andre, [])],
+    ])
+    tekst = synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Noctua?"})))
+    assert tekst.count("Ja, jeg fant") == 1
+    assert "Den ene er bekreftet." in tekst
+    assert "6.0GHz" not in tekst  # sanity: nothing invented
+
+
+def test_desimaltall_deler_ikke_setninger(klient):
+    tekst_inn = "Den går opp til 6.0GHz. Den passer."
+    modell = SkriptetModell([[tekst_inn[:18], tekst_inn[18:], Tur(tekst_inn, [])]])
+    assert synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))) == tekst_inn

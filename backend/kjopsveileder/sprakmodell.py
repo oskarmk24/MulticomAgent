@@ -127,6 +127,8 @@ class OllamaModell:
             "tools": [{"type": "function", "function": {"name": v.navn, "description": v.beskrivelse, "parameters": v.parametre}} for v in verktoy],
             "stream": True,
             "options": {"temperature": 0},
+            # Keep the model loaded between questions (Ollama's own default is 5 minutes).
+            "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE") or "60m",
         }
         tekst, kall = "", []
         async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=5)) as klient:

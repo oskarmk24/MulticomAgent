@@ -137,7 +137,7 @@ def _kontekst_tekst(k: Kontekst, katalog: Produktkilde) -> str:
 # ---------- fixed answers ----------
 
 def kompatibilitet_blokk(res: Resultat) -> KompatibilitetBlokk:
-    antall = len(res.sjekket) + len(res.hoppet_over) + len(res.ukjente)
+    antall = len(res.sjekket) + len(res.ukjente)
     return KompatibilitetBlokk(tittel=f"{antall} varer sjekket", punkter=res.punkter)
 
 
@@ -174,7 +174,7 @@ def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[li
     a small model often explains the problem well but forgets to offer a way out."""
     cpu = next((p for p in res.sjekket if p.kategori == "CPU"), None)
     hk = next((p for p in res.sjekket if p.kategori == "Hovedkort"), None)
-    if not (cpu and hk and any(pk.tittel == "Prosessor og hovedkort" and pk.status == "feil" for pk in res.punkter)):
+    if not (cpu and hk and any(pk.tittel.endswith("Prosessor og hovedkort") and pk.status == "feil" for pk in res.punkter)):
         return [], ""
     alternativer = [p for p in katalog.sok(kategori="Hovedkort", sokkel=cpu.tekst("socket_type"), antall=4) if p.id not in vist.kort][:2]
     if not alternativer:
@@ -290,7 +290,8 @@ def _utfor(
         for nr in a.get("varenr") or []:
             p = katalog.hent(str(nr))
             (produkter.append(p) if p else ukjente.append(str(nr)))
-        return _sjekk(produkter, ukjente, katalog, vist)
+        # The model picked these parts for a question, so a missing motherboard is not the point.
+        return _sjekk(produkter, ukjente, katalog, vist, hele_bygget=False)
 
     if kall.navn == "tilby_kundeservice":
         return None, [BlokkHendelse(blokk=KUNDESERVICE)], "Kunden har fått tilbud om kundeservice."
@@ -298,16 +299,39 @@ def _utfor(
     return None, [], f"Ukjent verktøy: {kall.navn}"
 
 
-def _sjekk(produkter: list[Produkt], ukjente: list[str], katalog: Produktkilde, vist: Vist) -> tuple[Optional[str], list[Hendelse], str]:
+def _sjekk(
+    produkter: list[Produkt],
+    ukjente: list[str],
+    katalog: Produktkilde,
+    vist: Vist,
+    hele_bygget: bool = True,
+) -> tuple[Optional[str], list[Hendelse], str]:
     """Runs the rules and shows the checklist, unless the same parts were already shown in this answer."""
-    res = sjekk_bygg(produkter, ukjente)
+    res = sjekk_bygg(produkter, ukjente, hele_bygget)
     resultat = json.dumps({"oppsummering": res.oppsummering(), "punkter": [pk.model_dump() for pk in res.punkter]}, ensure_ascii=False)
+    resultat += _hva_modellen_kan_si(res)
     nokkel = frozenset([p.id for p in produkter] + ukjente)
     if nokkel in vist.sjekker:
         return None, [], resultat + " (Allerede vist for kunden.)"
     vist.sjekker.add(nokkel)
     alternativer, til_modellen = _riktig_sokkel(res, katalog, vist)
     return "Sjekker at delene passer sammen", [BlokkHendelse(blokk=kompatibilitet_blokk(res)), *alternativer], resultat + til_modellen
+
+
+def _hva_modellen_kan_si(res: Resultat) -> str:
+    """Spelled out per status, because a small model tends to read "ikke sjekket" as "passer":
+    asked about two coolers where only one could be checked, it said both fit."""
+    etter_status: dict[str, list[str]] = {"ok": [], "feil": [], "ikke_verifisert": []}
+    for pk in res.punkter:
+        etter_status[pk.status].append(pk.tittel)
+    deler = []
+    if etter_status["ok"]:
+        deler.append("Passer: " + "; ".join(etter_status["ok"]) + ".")
+    if etter_status["feil"]:
+        deler.append("Passer IKKE: " + "; ".join(etter_status["feil"]) + ".")
+    if etter_status["ikke_verifisert"]:
+        deler.append("Kunne IKKE sjekkes (ukjent, si det til kunden): " + "; ".join(etter_status["ikke_verifisert"]) + ".")
+    return "\nKORT: " + " ".join(deler) + " Si bare at noe passer når det står under «Passer»."
 
 
 def _produkter_i_kontekst(k: Kontekst, katalog: Produktkilde) -> tuple[list[Produkt], list[str]]:
@@ -329,32 +353,42 @@ PASTAND_OM_PASSFORM = re.compile(r"passer|kompatib|fungerer (fint )?sammen|funke
 VERKTOYNAVN = [v.navn for v in VERKTOY]
 
 
-class Gjentakelsesfilter:
-    """Small local models often repeat, word for word, the text they wrote together with their last
-    tool call. Text in a new round is held back while it still matches the previous round's text,
-    and dropped if it never says anything new."""
+class Setningsfilter:
+    """Small local models often say the same thing again in the next round, worded a little
+    differently ("Ja, jeg fant to Noctua-kjølere ..." three times in one answer). Text is let
+    through a sentence at a time, and a sentence that mostly repeats one already shown in this
+    answer is dropped. Lasts for the whole answer, across rounds."""
 
-    def __init__(self, forrige: str) -> None:
-        self.forrige = " ".join(forrige.split())
+    LIKHET = 0.6  # share of words in common (Jaccard) that counts as the same sentence
+
+    def __init__(self) -> None:
         self.buffer = ""
-        self.ny = not self.forrige
+        self.vist: list[set[str]] = []
+
+    @staticmethod
+    def _ord(setning: str) -> set[str]:
+        return set(re.findall(r"\w+", setning.lower()))
+
+    def _slipp(self, setning: str) -> str:
+        ord_ = self._ord(setning)
+        if len(ord_) >= 3:
+            if any(len(ord_ & v) / len(ord_ | v) >= self.LIKHET for v in self.vist):
+                return ""
+            self.vist.append(ord_)
+        return setning
 
     def mat(self, biter: str) -> str:
-        if self.ny:
-            return biter
         self.buffer += biter
-        if self.forrige.startswith(" ".join(self.buffer.split())):
-            return ""
-        self.ny = True
-        ut, self.buffer = self.buffer, ""
-        normalisert = " ".join(ut.split())
-        if normalisert.startswith(self.forrige) and len(normalisert) > len(self.forrige):
-            # The whole previous text was repeated before something new: show only the new part.
-            return "\n\n" + normalisert[len(self.forrige):].lstrip()
+        ut = ""
+        # A sentence ends at . ! ? : followed by whitespace, or at a line break ("6.0GHz" does not end one).
+        while (m := re.search(r"[.!?:](\s+)|\n+", self.buffer)):
+            setning, self.buffer = self.buffer[: m.end()], self.buffer[m.end():]
+            ut += self._slipp(setning)
         return ut
 
     def slutt(self) -> str:
-        return ""  # Whatever is still held back only repeated the previous round.
+        rest, self.buffer = self.buffer, ""
+        return self._slipp(rest) if rest.strip() else rest
 
 
 class Tekstfilter:
@@ -482,23 +516,21 @@ async def svar(
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 
-    forrige_tekst = ""
+    setninger = Setningsfilter()
     for _ in range(MAKS_RUNDER):
         tur: Optional[Tur] = None
         filter_ = Tekstfilter()
-        gjentakelse = Gjentakelsesfilter(forrige_tekst)
         async for del_ in modell.tur(system, meldinger, VERKTOY):
             if isinstance(del_, Tur):
                 tur = del_
-            elif del_ and (synlig := filter_.mat(gjentakelse.mat(del_))):
+            elif del_ and (synlig := setninger.mat(filter_.mat(del_))):
                 noe_vist = True
                 yield TekstDeltaHendelse(tekst=synlig)
-        if rest := filter_.slutt():
+        if rest := setninger.mat(filter_.slutt()) + setninger.slutt():
             noe_vist = True
             yield TekstDeltaHendelse(tekst=rest)
         if tur is not None:
             all_tekst += tur.tekst
-            forrige_tekst = tur.tekst or forrige_tekst
 
         kall = (tur.verktoykall if tur else []) or filter_.kall()
         if not kall:

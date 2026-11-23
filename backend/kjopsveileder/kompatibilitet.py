@@ -23,7 +23,6 @@ class Resultat:
     punkter: list[Kontrollpunkt] = field(default_factory=list)
     sjekket: list[Produkt] = field(default_factory=list)
     ukjente: list[str] = field(default_factory=list)
-    hoppet_over: list[Produkt] = field(default_factory=list)
 
     @property
     def antall_feil(self) -> int:
@@ -194,44 +193,78 @@ def ssd_og_hovedkort(ssd: Produkt, hk: Produkt) -> list[Kontrollpunkt]:
     return [_punkt("feil", "M.2-spor", "Hovedkortet har ikke M.2-spor til denne SSD-en.")]
 
 
-def sjekk_bygg(produkter: list[Produkt], ukjente: Optional[list[str]] = None) -> Resultat:
-    res = Resultat(ukjente=list(ukjente or []))
-    per_kategori: dict[str, Produkt] = {}
-    for p in produkter:
-        if p.kategori in per_kategori:
-            res.hoppet_over.append(p)
-        else:
-            per_kategori[p.kategori] = p
-            res.sjekket.append(p)
+Regelpunkt = tuple[set[str], Kontrollpunkt]  # the categories a point is about, and the point
 
-    cpu, hk, ram = per_kategori.get("CPU"), per_kategori.get("Hovedkort"), per_kategori.get("RAM")
-    gpu, psu, kab = per_kategori.get("GPU"), per_kategori.get("PSU"), per_kategori.get("Kabinett")
-    kjoler, ssd = per_kategori.get("Kjøler"), per_kategori.get("SSD")
+
+def _regler(d: dict[str, Produkt]) -> list[Regelpunkt]:
+    """Every rule that applies to one part per category, each point tagged with the categories it is about."""
+    ut: list[Regelpunkt] = []
+
+    def legg(kategorier: set[str], punkter: list[Kontrollpunkt]) -> None:
+        ut.extend((kategorier, pk) for pk in punkter)
+
+    cpu, hk, ram = d.get("CPU"), d.get("Hovedkort"), d.get("RAM")
+    gpu, psu, kab = d.get("GPU"), d.get("PSU"), d.get("Kabinett")
+    kjoler, ssd = d.get("Kjøler"), d.get("SSD")
 
     if cpu and hk:
-        res.punkter += cpu_og_hovedkort(cpu, hk)
-    elif cpu or hk:
-        mangler = "hovedkort" if cpu else "prosessor"
-        res.punkter.append(_punkt("ikke_verifisert", "Prosessor og hovedkort", f"Det er ingen {mangler} med, så sokkelen kunne ikke sjekkes."))
+        legg({"CPU", "Hovedkort"}, cpu_og_hovedkort(cpu, hk))
     if ram and hk:
-        res.punkter += minne_og_hovedkort(ram, hk)
+        legg({"RAM", "Hovedkort"}, minne_og_hovedkort(ram, hk))
     if ram and cpu:
-        res.punkter += minne_og_cpu(ram, cpu)
+        legg({"RAM", "CPU"}, minne_og_cpu(ram, cpu))
     if kjoler and (cpu or hk):
-        res.punkter += kjoler_og_sokkel(kjoler, cpu or hk)  # type: ignore[arg-type]
+        legg({"Kjøler", "CPU" if cpu else "Hovedkort"}, kjoler_og_sokkel(kjoler, cpu or hk))  # type: ignore[arg-type]
     if kjoler:
-        res.punkter += kjoler_og_kabinett(kjoler, kab)
+        legg({"Kjøler", "Kabinett"} if kab else {"Kjøler"}, kjoler_og_kabinett(kjoler, kab))
     if hk and kab:
-        res.punkter += hovedkort_og_kabinett(hk, kab)
+        legg({"Hovedkort", "Kabinett"}, hovedkort_og_kabinett(hk, kab))
     if gpu and kab:
-        res.punkter += skjermkort_og_kabinett(gpu, kab)
+        legg({"GPU", "Kabinett"}, skjermkort_og_kabinett(gpu, kab))
     if psu and (gpu or cpu):
-        res.punkter += stromforsyning(psu, gpu, cpu)
+        legg({"PSU", "GPU" if gpu else "CPU"}, stromforsyning(psu, gpu, cpu))
     if ssd and hk:
-        res.punkter += ssd_og_hovedkort(ssd, hk)
+        legg({"SSD", "Hovedkort"}, ssd_og_hovedkort(ssd, hk))
+    return ut
 
-    for p in res.hoppet_over:
-        res.punkter.append(_punkt("ikke_verifisert", p.navn, f"Det er flere varer i kategorien {p.kategori}. Bare den første ble sjekket mot resten."))
+
+def kortnavn(navn: str) -> str:
+    """'Noctua - NH-D15 G2 chromax.black prosessorkjøler' -> 'Noctua NH-D15 G2 chromax.black'."""
+    navn = navn.replace(" - ", " ").split(",")[0]
+    return " ".join(navn.split()[:4])
+
+
+def sjekk_bygg(produkter: list[Produkt], ukjente: Optional[list[str]] = None, hele_bygget: bool = True) -> Resultat:
+    """Checks the parts against each other.
+
+    Several parts in one category are alternatives the customer is choosing between (two coolers,
+    two motherboards): each is checked on its own against the rest, and its points are named after it.
+
+    hele_bygget: the parts are the customer's whole build (cart or page), so a CPU without a
+    motherboard is worth pointing out. False when only some parts were asked about, e.g. "which
+    cooler fits this CPU?", where a missing motherboard is not the question.
+    """
+    res = Resultat(ukjente=list(ukjente or []))
+    grupper: dict[str, list[Produkt]] = {}
+    for p in produkter:
+        if p.id not in {x.id for x in res.sjekket}:
+            res.sjekket.append(p)
+            grupper.setdefault(p.kategori, []).append(p)
+
+    base = {k: v[0] for k, v in grupper.items()}
+    alternativer = {k: v for k, v in grupper.items() if len(v) > 1}
+
+    res.punkter += [pk for kategorier, pk in _regler(base) if not kategorier & alternativer.keys()]
+    for kategori, liste in alternativer.items():
+        for alt in liste:
+            for kategorier, pk in _regler({**base, kategori: alt}):
+                if kategori in kategorier and not (kategorier - {kategori}) & alternativer.keys():
+                    res.punkter.append(pk.model_copy(update={"tittel": f"{kortnavn(alt.navn)}: {pk.tittel}"}))
+
+    cpu, hk = base.get("CPU"), base.get("Hovedkort")
+    if hele_bygget and bool(cpu) != bool(hk):
+        mangler = "hovedkort" if cpu else "prosessor"
+        res.punkter.insert(0, _punkt("ikke_verifisert", "Prosessor og hovedkort", f"Det er ingen {mangler} med, så sokkelen kunne ikke sjekkes."))
     for navn in res.ukjente:
         res.punkter.append(_punkt("ikke_verifisert", navn, "Vi har ikke tekniske data om denne varen."))
     return res
