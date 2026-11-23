@@ -1,15 +1,15 @@
 // Stands in for multicom.no's own cart, so the widget's integration hooks can be tried.
 // On the real site, Multicom would wire these two functions to their existing cart.
-import { demokatalog, finnVare } from "/src/mock/demokatalog.ts";
+import { demokatalog, finnVare, settKatalog } from "/src/mock/demokatalog.ts";
 
-const NOKKEL = "mc-demo-handlevogn";
-// A deliberately wrong build on first visit: an Intel CPU with an AMD motherboard.
-const START = ["MC-CPU-008", "MC-MB-001", "DEMO-RAM-01", "DEMO-KJ-01"];
+const NOKKEL = "mc-demo-handlevogn-v2";
+let START = [];
 
 function les() {
   try {
     const lagret = JSON.parse(localStorage.getItem(NOKKEL) ?? "null");
-    return Array.isArray(lagret) ? lagret : [...START];
+    // Items no longer in the catalogue (e.g. after switching data file) are dropped.
+    return Array.isArray(lagret) ? lagret.filter((nr) => finnVare(nr)) : [...START];
   } catch {
     return [...START];
   }
@@ -41,12 +41,28 @@ try {
 let api;
 try { api = sessionStorage.getItem(API_NOKKEL) || undefined; } catch { api = undefined; }
 
-// The integration contract: set before the widget script loads.
+// The integration contract: set before the widget script loads (and before the await below).
 window.MulticomVeilederConfig = {
   hentHandlevogn: () => handlevogn.varer(),
   leggIHandlevogn: async (varenr) => handlevogn.leggTil(varenr),
   api,
 };
+
+// The catalogue: scraped multicom.no data when it exists locally, else made-up products (see vite.config.ts).
+const svar = await fetch("/demo/katalog.json").then((r) => r.json());
+settKatalog(svar.produkter);
+export const datakilde = svar.kilde;
+export const ekteData = svar.kilde === "data_test.json";
+
+/** A deliberately wrong build on first visit: a CPU with a motherboard of another socket. */
+function feilBygg() {
+  const cpu = demokatalog.find((v) => v.kategori === "CPU" && v.spes.socket && demokatalog.some((h) => h.kategori === "Hovedkort" && h.spes.socket && h.spes.socket !== v.spes.socket));
+  const kort = cpu && demokatalog.find((v) => v.kategori === "Hovedkort" && v.spes.socket && v.spes.socket !== cpu.spes.socket);
+  const ram = kort && demokatalog.find((v) => v.kategori === "RAM" && v.spes.minnetype === kort.spes.minnetype);
+  const kjoler = cpu && demokatalog.find((v) => v.kategori === "Kjøler" && v.spes.sockets?.includes(cpu.spes.socket));
+  return [cpu, kort, ram, kjoler].filter(Boolean).map((v) => v.varenr);
+}
+START = feilBygg();
 
 const bryter = document.querySelector("[data-svarkilde]");
 if (bryter) {
@@ -55,10 +71,11 @@ if (bryter) {
   ny.set("api", api ? "" : STANDARD_API);
   lenke.href = `${location.pathname}?${ny}`;
   lenke.textContent = api ? "Bytt til testsvar" : "Bytt til backend";
-  bryter.append(`Svar: ${api ? `backend (${api})` : "testsvar"}. `, lenke);
+  const data = ekteData ? `${demokatalog.length} produkter hentet fra multicom.no` : "oppdiktede demoprodukter";
+  bryter.append(`Data: ${data}. Svar: ${api ? `backend (${api})` : "testsvar"}. `, lenke);
 }
 
-export const kroner = (n) => `${n.toLocaleString("nb-NO").replace(/ /g, " ")},-`;
+export const kroner = (n) => `${Number(n).toLocaleString("nb-NO").replace(/ /g, " ")},-`;
 export { demokatalog, finnVare };
 
 function oppdaterTeller() {

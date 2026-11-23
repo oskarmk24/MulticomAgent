@@ -10,7 +10,9 @@ npm install
 npm run dev
 ```
 
-Åpne <http://localhost:5173/demo/produkt.html> og <http://localhost:5173/demo/handlevogn.html>. Sidene er en lokal etterligning av en Multicom-produktside og handlevogn, med demoprodukter. De skal ikke publiseres.
+Åpne <http://localhost:5173/demo/produkt.html> og <http://localhost:5173/demo/handlevogn.html>. Sidene er en lokal etterligning av en Multicom-produktside og handlevogn. De skal ikke publiseres.
+
+Produktene kommer fra samme fil som backend leser, servert av Vite på `/demo/katalog.json`: `PRODUKTDATA_PATH`, ellers de skrapte dataene i `data_test.json`, ellers de oppdiktede produktene i `demo/demokatalog.json`. De skrapte dataene bygges aldri inn i `dist/`, i tråd med avtalen med Multicom. Banneret viser hvilken kilde som brukes.
 
 `npm run build` lager `dist/kjopsveileder.js` (ca. 14 kB gzip), som er hele løsningen i én fil. `demo/bygget.html` laster bare den filen.
 

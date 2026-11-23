@@ -9,7 +9,7 @@
     <title>Produkt – testside for Kjøpsveilederen</title>
   </head>
   <body>
-    <div class="demo-banner">Lokal testside for Kjøpsveilederen. Dette er ikke multicom.no, og produktene er demodata. <span data-svarkilde></span></div>
+    <div class="demo-banner">Lokal testside for Kjøpsveilederen. Dette er ikke multicom.no. <span data-svarkilde></span></div>
     <header class="topp">
       <div class="topp-indre">
         <a class="logo" href="./produkt.html">multi<span>com</span></a>
@@ -42,16 +42,24 @@
     </main>
 
     <script type="module">
-      import { finnVare, kroner, handlevogn } from "./demo.js";
-      const varenr = new URLSearchParams(location.search).get("vare") ?? "MC-CPU-008";
-      const v = finnVare(varenr) ?? finnVare("MC-CPU-008");
+      import { demokatalog, finnVare, kroner, handlevogn, ekteData } from "./demo.js";
+      const forste = handlevogn.varer()[0] ?? demokatalog.find((x) => x.kategori === "CPU") ?? demokatalog[0];
+      const v = finnVare(new URLSearchParams(location.search).get("vare") ?? "") ?? forste;
       const fyll = (sel, t) => (document.querySelector(sel).textContent = t);
       fyll("[data-navn]", v.navn);
       fyll("[data-kategori]", v.kategori);
       fyll("[data-pris]", kroner(v.pris));
       fyll("[data-varenr]", v.varenr);
       fyll("[data-undertittel]", [v.spes.socket && "Sokkel " + v.spes.socket, v.spes.minnetype, v.spes.watt && "Opptil " + v.spes.watt + " W", v.spes.sockets && "Støtter " + v.spes.sockets.join(", ")].filter(Boolean).join(" · "));
-      document.querySelector("[data-punkter]").innerHTML = "<li>Demoprodukt for testsiden</li><li>Spesifikasjonene er forenklet</li>";
+      const punkter = document.querySelector("[data-punkter]");
+      const li = (t) => { const el = document.createElement("li"); el.textContent = t; punkter.append(el); return el; };
+      if (ekteData) {
+        li("Produktdata hentet fra multicom.no");
+        if (v.url) { const a = document.createElement("a"); a.href = v.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Se produktet på multicom.no"; li("").append(a); }
+      } else {
+        li("Oppdiktet demoprodukt");
+      }
+      document.querySelector(".lagerlinje").textContent = "● " + (v.lagerstatus ?? "Ukjent lagerstatus");
       document.querySelector("[data-kjop]").addEventListener("click", () => handlevogn.leggTil(v.varenr));
       document.title = v.navn + " – testside";
       // multicom.no product pages carry schema.org/Product JSON-LD. The widget reads it.
