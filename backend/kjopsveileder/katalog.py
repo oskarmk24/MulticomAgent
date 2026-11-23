@@ -1,0 +1,130 @@
+"""Product source. Today a JSON file shaped like the scraper's output; later Clerk or Multicom's own feed.
+
+Anything with the same methods as `JsonKatalog` can replace it.
+"""
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional, Protocol
+
+from .kontrakt import Vare
+
+REPO = Path(__file__).resolve().parents[2]
+STANDARD_DATA = REPO / "widget" / "demo" / "demokatalog.json"
+
+
+@dataclass(frozen=True)
+class Produkt:
+    id: str
+    navn: str
+    kategori: str
+    pris: float
+    url: Optional[str] = None
+    spes: dict[str, Any] = field(default_factory=dict)
+
+    def tekst(self, nokkel: str) -> str:
+        verdi = self.spes.get(nokkel)
+        return "" if verdi is None else str(verdi)
+
+    def tall(self, nokkel: str) -> Optional[float]:
+        try:
+            verdi = self.spes.get(nokkel)
+            return None if verdi in (None, "") else float(verdi)
+        except (TypeError, ValueError):
+            return None
+
+    def som_vare(self) -> Vare:
+        return Vare(
+            varenr=self.id,
+            navn=self.navn,
+            pris=self.pris,
+            kategori=self.kategori,
+            url=self.url,
+            lagerstatus=self.spes.get("lagerstatus"),
+        )
+
+    def kort(self) -> dict[str, Any]:
+        """What the language model gets to see about a product: no more than it needs."""
+        spes = {k: v for k, v in self.spes.items() if k not in {"har_spesifikasjoner", "data_hentet", "mangler"}}
+        return {"varenr": self.id, "navn": self.navn, "kategori": self.kategori, "pris": self.pris, "spesifikasjoner": spes}
+
+
+class Produktkilde(Protocol):
+    def hent(self, varenr: str, navn: Optional[str] = None) -> Optional[Produkt]: ...
+
+    def sok(
+        self,
+        tekst: str = "",
+        kategori: Optional[str] = None,
+        sokkel: Optional[str] = None,
+        minnetype: Optional[str] = None,
+        maks_pris: Optional[float] = None,
+        antall: int = 8,
+    ) -> list[Produkt]: ...
+
+
+def _norm(tekst: str) -> str:
+    return re.sub(r"[\s\-_]+", "", tekst or "").upper()
+
+
+class JsonKatalog:
+    def __init__(self, sti: Path | str | None = None):
+        sti = Path(sti or os.getenv("PRODUKTDATA_PATH") or STANDARD_DATA)
+        if not sti.is_absolute():
+            sti = REPO / sti
+        rader = json.loads(sti.read_text(encoding="utf-8"))
+        self.produkter = [
+            Produkt(
+                id=str(r["id"]),
+                navn=r["navn"],
+                kategori=r["kategori"],
+                pris=float(r.get("pris") or 0),
+                url=r.get("url"),
+                spes=dict(r.get("spesifikasjoner") or {}),
+            )
+            for r in rader
+        ]
+        self._per_id = {p.id: p for p in self.produkter}
+
+    def hent(self, varenr: str, navn: Optional[str] = None) -> Optional[Produkt]:
+        """Finds a product by item number. multicom.no URLs carry the bare number (p1004273116),
+        while the scraper stores it as MC-1004273116, so both are tried; then the exact name."""
+        for kandidat in (varenr, f"MC-{varenr}", varenr.removeprefix("MC-")):
+            if kandidat in self._per_id:
+                return self._per_id[kandidat]
+        if navn:
+            treff = [p for p in self.produkter if p.navn.lower() == navn.lower()]
+            if len(treff) == 1:
+                return treff[0]
+        return None
+
+    def sok(
+        self,
+        tekst: str = "",
+        kategori: Optional[str] = None,
+        sokkel: Optional[str] = None,
+        minnetype: Optional[str] = None,
+        maks_pris: Optional[float] = None,
+        antall: int = 8,
+    ) -> list[Produkt]:
+        ord_ = [o for o in re.split(r"\s+", tekst.lower()) if len(o) > 1]
+        treff: list[tuple[int, Produkt]] = []
+        for p in self.produkter:
+            if kategori and p.kategori.lower() != kategori.lower():
+                continue
+            if sokkel and _norm(sokkel) not in [_norm(s) for s in p.tekst("socket_type").split(",")]:
+                continue
+            if minnetype and minnetype.upper() not in p.tekst("minnetype").upper():
+                continue
+            if maks_pris is not None and p.pris > maks_pris:
+                continue
+            navn = p.navn.lower()
+            poeng = sum(1 for o in ord_ if o in navn)
+            if ord_ and poeng == 0:
+                continue
+            treff.append((poeng, p))
+        treff.sort(key=lambda t: (-t[0], t[1].pris))
+        return [p for _, p in treff[:antall]]

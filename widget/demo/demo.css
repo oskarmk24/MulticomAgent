@@ -1,0 +1,54 @@
+/* A local stand-in for a multicom.no page, only so the widget can be tried in its real setting.
+   Not published anywhere. */
+:root {
+  --bg: #1b273a; --bg-dyp: #111b2b; --flate: #273043; --kant: #3b4862;
+  --tekst: #fff; --dempet: #aeb8c9; --lime: #ccee3f; --ok: #8bd46f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--tekst); font-family: Lato, "Helvetica Neue", Arial, sans-serif; }
+a { color: inherit; }
+.demo-banner { background: var(--lime); color: var(--bg); text-align: center; font-size: 13px; font-weight: 700; padding: 6px 16px; }
+.topp { background: var(--bg-dyp); border-bottom: 1px solid var(--kant); }
+.topp-indre { max-width: 1240px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 20px; }
+.logo { font-size: 26px; font-weight: 900; letter-spacing: -.5px; text-decoration: none; }
+.logo span { color: var(--lime); }
+.sok { flex: 1; display: flex; align-items: center; gap: 10px; background: #fff; color: #333; border-radius: 4px; padding: 10px 14px; font-size: 15px; }
+.sok input { border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; }
+.vogn { text-decoration: none; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.vogn-antall { background: var(--lime); color: var(--bg); border-radius: 999px; padding: 0 8px; font-size: 13px; font-weight: 900; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+.brodsmuler { font-size: 13px; color: var(--dempet); margin-bottom: 20px; }
+.produkt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+.produktbilde { background: #fff; border-radius: 4px; aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--bg); font-weight: 900; font-size: 28px; }
+.produkt h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; }
+.undertittel { color: var(--dempet); margin: 0 0 16px; }
+.punkter { padding-left: 18px; color: var(--dempet); line-height: 1.7; }
+.pris-liten { font-size: 13px; color: var(--dempet); margin-top: 24px; }
+.pris-stor { font-size: 48px; font-weight: 900; margin: 0 0 16px; }
+.kjop { display: flex; gap: 10px; margin-bottom: 12px; }
+.antall { width: 64px; border-radius: 4px; border: 1px solid var(--kant); background: var(--flate); color: var(--tekst); font: inherit; text-align: center; }
+.kjopsknapp { flex: 1; min-height: 52px; background: var(--lime); color: var(--bg); border: 0; border-radius: 4px; font: inherit; font-weight: 900; font-style: italic; font-size: 18px; text-transform: uppercase; cursor: pointer; }
+.lagerlinje { color: var(--ok); font-size: 14px; margin: 14px 0 0; }
+.varenr { font-size: 12px; color: var(--dempet); margin-top: 10px; }
+h2 { font-size: 24px; }
+.vogn-liste { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.vogn-rad { display: flex; align-items: center; gap: 16px; background: var(--flate); border: 1px solid var(--kant); border-radius: 4px; padding: 14px; }
+.vogn-rad .navn { flex: 1; font-weight: 700; }
+.vogn-rad .kat { display: block; font-weight: 400; font-size: 13px; color: var(--dempet); }
+.vogn-rad .pris { font-weight: 900; font-size: 18px; white-space: nowrap; }
+.fjern { background: none; border: 1px solid var(--kant); color: var(--dempet); border-radius: 4px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+.vogn-oppsett { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+.oppsummering { background: var(--flate); border: 1px solid var(--kant); border-radius: 4px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.sum { display: flex; justify-content: space-between; font-size: 22px; font-weight: 900; }
+.tilbakestill { background: none; border: 0; color: var(--dempet); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; padding: 0; align-self: flex-start; }
+.anbefalt { margin-top: 32px; }
+.anbefalt-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.anbefalt-kort { background: var(--flate); border: 1px solid var(--kant); border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.anbefalt-kort button { background: var(--lime); color: var(--bg); border: 0; border-radius: 4px; padding: 8px; font: inherit; font-weight: 900; cursor: pointer; }
+@media (max-width: 800px) {
+  .produkt, .vogn-oppsett { grid-template-columns: 1fr; gap: 20px; }
+  .topp-indre { flex-wrap: wrap; }
+  .sok { order: 3; flex-basis: 100%; }
+  .produkt h1 { font-size: 26px; }
+  .pris-stor { font-size: 38px; }
+}

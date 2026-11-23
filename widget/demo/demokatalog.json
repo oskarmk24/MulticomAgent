@@ -1,0 +1,132 @@
+[
+  {
+    "id": "MC-CPU-008",
+    "navn": "Intel Core i9-14900K Prosessor",
+    "kategori": "CPU",
+    "pris": 6990,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR4, DDR5",
+      "cpu_power_w": 125,
+      "cpu_max_power_w": 253,
+      "kjoler_medfolger": false,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=MC-CPU-008"
+  },
+  {
+    "id": "MC-CPU-002",
+    "navn": "AMD Ryzen 7 7800X3D Prosessor",
+    "kategori": "CPU",
+    "pris": 4990,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "cpu_power_w": 120,
+      "cpu_max_power_w": 162,
+      "kjoler_medfolger": false,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=MC-CPU-002"
+  },
+  {
+    "id": "MC-MB-001",
+    "navn": "ASUS TUF GAMING B650-PLUS Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 2390,
+    "spesifikasjoner": {
+      "socket_type": "AM5",
+      "minnetype": "DDR5",
+      "form_factor": "ATX",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "m2_slots": 3,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=MC-MB-001"
+  },
+  {
+    "id": "MC-MB-007",
+    "navn": "ASUS TUF GAMING Z790-PLUS WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 3190,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR5",
+      "form_factor": "ATX",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "m2_slots": 4,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=MC-MB-007"
+  },
+  {
+    "id": "MC-MB-008",
+    "navn": "MSI PRO Z790-P WIFI Hovedkort",
+    "kategori": "Hovedkort",
+    "pris": 2490,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700",
+      "minnetype": "DDR5",
+      "form_factor": "ATX",
+      "ram_slots": 4,
+      "max_ram_gb": 192,
+      "m2_slots": 3,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=MC-MB-008"
+  },
+  {
+    "id": "DEMO-RAM-01",
+    "navn": "Demo FURY 32GB DDR5 6000MHz (2x16GB)",
+    "kategori": "RAM",
+    "pris": 1290,
+    "spesifikasjoner": {
+      "minnetype": "DDR5",
+      "ram_gb": 32,
+      "ram_modules": 2,
+      "ram_speed_mts": 6000,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=DEMO-RAM-01"
+  },
+  {
+    "id": "DEMO-RAM-02",
+    "navn": "Demo Value 16GB DDR4 3200MHz (2x8GB)",
+    "kategori": "RAM",
+    "pris": 549,
+    "spesifikasjoner": {
+      "minnetype": "DDR4",
+      "ram_gb": 16,
+      "ram_modules": 2,
+      "ram_speed_mts": 3200,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=DEMO-RAM-02"
+  },
+  {
+    "id": "DEMO-KJ-01",
+    "navn": "Demo Tower 140 luftkjøler",
+    "kategori": "Kjøler",
+    "pris": 899,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700, LGA 1851, AM5, AM4",
+      "cooler_type": "luftkjøling",
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=DEMO-KJ-01"
+  },
+  {
+    "id": "DEMO-KJ-02",
+    "navn": "Demo Loop 360 vannkjøling",
+    "kategori": "Kjøler",
+    "pris": 1490,
+    "spesifikasjoner": {
+      "socket_type": "LGA 1700, AM5",
+      "cooler_type": "vannkjøling",
+      "radiator_mm": 360,
+      "lagerstatus": "På lager"
+    },
+    "url": "/demo/produkt.html?vare=DEMO-KJ-02"
+  }
+]

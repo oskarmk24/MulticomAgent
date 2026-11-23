@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./demo.css" />
+    <title>Produkt – testside for Kjøpsveilederen</title>
+  </head>
+  <body>
+    <div class="demo-banner">Lokal testside for Kjøpsveilederen. Dette er ikke multicom.no, og produktene er demodata. <span data-svarkilde></span></div>
+    <header class="topp">
+      <div class="topp-indre">
+        <a class="logo" href="./produkt.html">multi<span>com</span></a>
+        <label class="sok"><span aria-hidden="true">⌕</span><input type="search" placeholder="Søk blant produkter" aria-label="Søk" /></label>
+        <a class="vogn" href="./handlevogn.html">Handlevogn <span class="vogn-antall" data-vogn-antall>0</span></a>
+      </div>
+    </header>
+    <main>
+      <nav class="brodsmuler">Forsiden – Datautstyr – PC-komponenter – <span data-kategori></span></nav>
+      <div class="produkt">
+        <div class="produktbilde" aria-hidden="true">Produktbilde</div>
+        <div>
+          <h1 data-navn></h1>
+          <p class="undertittel" data-undertittel></p>
+          <ul class="punkter" data-punkter></ul>
+          <div class="pris-liten">Inkl. Mva</div>
+          <p class="pris-stor" data-pris></p>
+          <div class="kjop">
+            <input class="antall" type="number" value="1" min="1" aria-label="Antall" />
+            <button class="kjopsknapp" data-kjop>Legg i handlevogn</button>
+          </div>
+
+          <!-- This one line is all Multicom adds to the product page. -->
+          <mc-veileder-knapp inngang="produkt"></mc-veileder-knapp>
+
+          <p class="lagerlinje">● 20+ på lager (sendes normalt samme dag)</p>
+          <p class="varenr">Varenr.: <span data-varenr></span></p>
+        </div>
+      </div>
+    </main>
+
+    <script type="module">
+      import { finnVare, kroner, handlevogn } from "./demo.js";
+      const varenr = new URLSearchParams(location.search).get("vare") ?? "MC-CPU-008";
+      const v = finnVare(varenr) ?? finnVare("MC-CPU-008");
+      const fyll = (sel, t) => (document.querySelector(sel).textContent = t);
+      fyll("[data-navn]", v.navn);
+      fyll("[data-kategori]", v.kategori);
+      fyll("[data-pris]", kroner(v.pris));
+      fyll("[data-varenr]", v.varenr);
+      fyll("[data-undertittel]", [v.spes.socket && "Sokkel " + v.spes.socket, v.spes.minnetype, v.spes.watt && "Opptil " + v.spes.watt + " W", v.spes.sockets && "Støtter " + v.spes.sockets.join(", ")].filter(Boolean).join(" · "));
+      document.querySelector("[data-punkter]").innerHTML = "<li>Demoprodukt for testsiden</li><li>Spesifikasjonene er forenklet</li>";
+      document.querySelector("[data-kjop]").addEventListener("click", () => handlevogn.leggTil(v.varenr));
+      document.title = v.navn + " – testside";
+      // multicom.no product pages carry schema.org/Product JSON-LD. The widget reads it.
+      const ld = document.createElement("script");
+      ld.type = "application/ld+json";
+      ld.textContent = JSON.stringify({
+        "@context": "https://schema.org/", "@type": "Product", name: v.navn, sku: v.varenr,
+        offers: { "@type": "Offer", price: v.pris, priceCurrency: "NOK", availability: "https://schema.org/InStock" },
+      });
+      document.head.appendChild(ld);
+    </script>
+    <!-- On multicom.no this is: <script src="https://<vår-tjeneste>/kjopsveileder.js" defer></script> -->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

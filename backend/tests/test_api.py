@@ -1,0 +1,183 @@
+"""The /chat contract, with a scripted model. Proves the wiring, not how a real model behaves."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kjopsveileder import api
+from kjopsveileder.katalog import JsonKatalog
+from kjopsveileder.sprakmodell import Tur, Verktoykall
+
+
+class SkriptetModell:
+    """Plays back one prepared turn per call and records what it was given."""
+
+    navn = "skriptet"
+
+    def __init__(self, turer: list[list]):
+        self.turer = list(turer)
+        self.kall: list[dict] = []
+
+    async def tur(self, system, meldinger, verktoy):
+        self.kall.append({"system": system, "meldinger": list(meldinger)})
+        if not self.turer:
+            raise AssertionError("Modellen ble kalt flere ganger enn skriptet")
+        for del_ in self.turer.pop(0):
+            yield del_
+
+
+class IngenModell:
+    navn = "ingen"
+
+    async def tur(self, *_):
+        raise AssertionError("Modellen skal ikke kalles her")
+        yield  # pragma: no cover
+
+
+@pytest.fixture
+def klient():
+    def lag(modell):
+        api.app.dependency_overrides[api.sprakmodell] = lambda: modell
+        api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog()
+        return TestClient(api.app)
+
+    yield lag
+    api.app.dependency_overrides.clear()
+
+
+def hendelser(svar) -> list[dict]:
+    assert svar.status_code == 200
+    assert svar.headers["content-type"].startswith("text/event-stream")
+    return [json.loads(linje[5:]) for linje in svar.text.split("\n\n") if linje.startswith("data:")]
+
+
+def vare(varenr: str, navn: str = "") -> dict:
+    return {"varenr": varenr, "navn": navn or varenr, "pris": 0}
+
+
+def test_handlevogn_sjekkes_uten_modell_og_foreslar_riktig_hovedkort(klient):
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001"), vare("DEMO-RAM-01")]}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": kontekst}))
+
+    sjekk = next(e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "kompatibilitet")
+    sokkel = next(p for p in sjekk["punkter"] if p["tittel"] == "Prosessor og hovedkort")
+    assert sokkel["status"] == "feil"
+    forslag = [e["blokk"]["vare"]["varenr"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort"]
+    assert forslag and set(forslag) <= {"MC-MB-007", "MC-MB-008"}
+    assert h[-1] == {"type": "ferdig"}
+
+
+def test_produktside_apnes_uten_modell(klient):
+    kontekst = {"inngang": "produkt", "produkt": vare("MC-CPU-008", "Intel Core i9-14900K Prosessor")}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": kontekst}))
+    assert [e["blokk"]["type"] for e in h if e["type"] == "blokk"] == ["tekst", "forslag"]
+
+
+def test_onske_om_menneske_gir_kundeservice_uten_modell(klient):
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Kan jeg få snakke med et menneske?"}))
+    assert h[0]["blokk"]["type"] == "kundeservice"
+
+
+def test_produktkort_far_pris_fra_katalogen_ikke_fra_modellen(klient):
+    modell = SkriptetModell([
+        ["Her er ", "et hovedkort:", Tur("Her er et hovedkort:", [
+            Verktoykall("1", "sok_produkter", {"kategori": "Hovedkort", "sokkel": "LGA 1700"}),
+            Verktoykall("2", "vis_produkter", {"produkter": [{"varenr": "MC-MB-008", "begrunnelse": "Sokkel LGA 1700"}, {"varenr": "FINNES-IKKE"}]}),
+        ])],
+        ["Si fra om du vil sjekke mer.", Tur("Si fra om du vil sjekke mer.", [])],
+    ])
+    kontekst = {"inngang": "produkt", "produkt": vare("MC-CPU-008")}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hvilke hovedkort passer?", "kontekst": kontekst}))
+
+    typer = [e["type"] if e["type"] != "blokk" else e["blokk"]["type"] for e in h]
+    assert typer == ["tekst_delta", "tekst_delta", "trinn", "produktkort", "tekst_delta", "ferdig"]
+    kort = h[3]["blokk"]
+    assert kort["vare"]["pris"] == 2490 and kort["vare"]["lagerstatus"] == "På lager"
+
+    # The model saw the product the customer is looking at, and the tool results.
+    assert "MC-CPU-008" in modell.kall[0]["system"]
+    verktoysvar = [m for m in modell.kall[1]["meldinger"] if m.rolle == "tool"]
+    assert "FINNES-IKKE" in verktoysvar[1].tekst
+
+
+def test_kompatibilitet_avgjores_av_regler(klient):
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "MC-MB-001"]})])],
+        ["De passer ikke.", Tur("De passer ikke.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer i9 med B650?"}))
+    sjekk = next(e["blokk"] for e in h if e["type"] == "blokk")
+    assert sjekk["type"] == "kompatibilitet"
+    assert sjekk["punkter"][0]["status"] == "feil"
+
+
+def test_historikk_starter_alltid_med_kunden(klient):
+    modell = SkriptetModell([["Ok.", Tur("Ok.", [])]])
+    historikk = [{"rolle": "veileder", "tekst": "Hei!"}, {"rolle": "kunde", "tekst": "Jeg har en i9"}, {"rolle": "veileder", "tekst": "Fint."}]
+    hendelser(klient(modell).post("/chat", json={"melding": "Hva nå?", "historikk": historikk}))
+    roller = [m.rolle for m in modell.kall[0]["meldinger"]]
+    assert roller == ["user", "assistant", "user"]
+
+
+def test_modellfeil_gir_hoflig_svar_og_ferdig(klient):
+    class Krasj:
+        navn = "krasj"
+
+        async def tur(self, *_):
+            raise RuntimeError("nede")
+            yield  # pragma: no cover
+
+    h = hendelser(klient(Krasj()).post("/chat", json={"melding": "Hei"}))
+    assert h[-1] == {"type": "ferdig"}
+    assert "noe gikk galt" in h[-2]["blokk"]["tekst"]
+
+
+# ---------- guards against a model that does not follow the rules ----------
+
+def blokktyper(h: list[dict]) -> list[str]:
+    return [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
+
+
+def synlig_tekst(h: list[dict]) -> str:
+    return "".join(e["tekst"] for e in h if e["type"] == "tekst_delta")
+
+
+def test_verktoykall_skrevet_som_tekst_skjules_og_utfores(klient):
+    tekst = 'Disse passer sokkelen:\n\nvis_produkter(produkter=[{"varenr": "DEMO-KJ-01", "begrunnelse": "LGA 1700"}])'
+    biter = [tekst[i : i + 7] for i in range(0, len(tekst), 7)]  # streamed in small pieces
+    modell = SkriptetModell([[*biter, Tur(tekst, [])]])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hvilken kjøler?"}))
+
+    assert "vis_produkter" not in synlig_tekst(h)
+    assert "Disse passer sokkelen:" in synlig_tekst(h)
+    assert blokktyper(h) == ["produktkort"]
+    assert len(modell.kall) == 1  # no extra round for a model that cannot call tools
+
+
+def test_sporsmal_om_passform_sjekkes_med_regler_for_modellen_svarer(klient):
+    modell = SkriptetModell([["Nei, se sjekken.", Tur("Nei, se sjekken.", [])]])
+    kontekst = {"inngang": "produkt", "produkt": vare("MC-CPU-008"), "handlevogn": [vare("MC-MB-001")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer den med handlevogna mi?", "kontekst": kontekst}))
+
+    assert blokktyper(h)[0] == "kompatibilitet"
+    assert "Prosessoren bruker LGA 1700" in modell.kall[0]["system"]
+
+
+def test_pastand_om_passform_uten_sjekk_far_sjekken_lagt_til(klient):
+    modell = SkriptetModell([["Begge kjølerne er kompatible med hovedkortet ditt.", Tur("Begge kjølerne er kompatible med hovedkortet ditt.", [])]])
+    kontekst = {"inngang": "produkt", "produkt": vare("MC-CPU-008"), "handlevogn": [vare("MC-MB-001"), vare("DEMO-KJ-01")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hvilken kjøler bør jeg velge?", "kontekst": kontekst}))
+
+    sjekk = next(e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "kompatibilitet")
+    assert any(p["status"] == "feil" for p in sjekk["punkter"])
+
+
+def test_samme_sjekk_vises_bare_en_gang(klient):
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "MC-MB-001"]})])],
+        ["De passer ikke.", Tur("De passer ikke.", [])],
+    ])
+    kontekst = {"inngang": "produkt", "produkt": vare("MC-CPU-008"), "handlevogn": [vare("MC-MB-001")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer de?", "kontekst": kontekst}))
+    assert blokktyper(h).count("kompatibilitet") == 1
