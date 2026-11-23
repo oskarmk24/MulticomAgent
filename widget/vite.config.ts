@@ -21,6 +21,14 @@ function katalog(): Plugin {
   return {
     name: "demo-katalog",
     configureServer(server) {
+      // Multicom's logo and other brand files live in the repo's assets/ folder.
+      server.middlewares.use("/demo/merkevare", (req, res, neste) => {
+        const navn = decodeURIComponent((req.url ?? "").split("?")[0]).replace(/^\/+/, "");
+        const sti = resolve(REPO, "assets", navn);
+        if (!navn || navn.includes("..") || !existsSync(sti)) return neste();
+        res.setHeader("Content-Type", sti.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream");
+        res.end(readFileSync(sti));
+      });
       server.middlewares.use("/demo/katalog.json", (_req, res) => {
         const sti = fil();
         res.setHeader("Content-Type", "application/json; charset=utf-8");

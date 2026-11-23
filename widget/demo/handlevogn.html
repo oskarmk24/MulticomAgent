@@ -6,70 +6,144 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./demo.css" />
+    <meta name="description" content="Lokal testside som viser kjøpsveilederen i handlevogna, bygget etter multicom.no." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23ccee3f%27/%3E%3C/svg%3E" />
     <title>Handlevogn – testside for Kjøpsveilederen</title>
   </head>
   <body>
     <div class="demo-banner">Lokal testside for Kjøpsveilederen. Dette er ikke multicom.no. <span data-svarkilde></span></div>
-    <header class="topp">
-      <div class="topp-indre">
-        <a class="logo" href="./produkt.html">multi<span>com</span></a>
-        <label class="sok"><span aria-hidden="true">⌕</span><input type="search" placeholder="Søk blant produkter" aria-label="Søk" /></label>
-        <a class="vogn" href="./handlevogn.html">Handlevogn <span class="vogn-antall" data-vogn-antall>0</span></a>
-      </div>
-    </header>
+    <header class="topp" data-topp></header>
     <main>
-      <h1>Handlevogn</h1>
+      <section class="tom-melding" aria-labelledby="tom-tittel">
+        <h1 id="tom-tittel">Handlekurven <span>din er tom</span></h1>
+        <p>Når du legger noe i handlekurven vises det her. Klar til å begynne å handle?</p>
+        <a class="kjopsknapp tom-knapp" href="#flere-produkter">Begynn å handle</a>
+        <button class="tilbakestill" data-tilbakestill>Tilbakestill demo-handlevogna</button>
+      </section>
       <div class="vogn-oppsett">
-        <ul class="vogn-liste" data-liste></ul>
-        <aside class="oppsummering">
-          <div class="sum"><span>Totalt</span><span data-sum></span></div>
+        <section aria-labelledby="vogn-tittel">
+          <h1 id="vogn-tittel">Handlevogn</h1>
+          <ul class="vogn-liste" data-liste></ul>
+          <button class="tilbakestill" data-tilbakestill>Tilbakestill demo-handlevogna</button>
+        </section>
+        <aside aria-labelledby="totalt-tittel">
+          <h1 id="totalt-tittel">Totalt</h1>
+          <div class="sum-boks">
+            <div class="sum-rad"><span>Herav MVA:</span><span data-mva></span></div>
+            <div class="sum-rad"><span>Totalpris:</span><span data-sum></span></div>
+          </div>
+          <button class="kjopsknapp kasse" data-kasse></button>
 
           <!-- This one line is all Multicom adds to the cart page. -->
           <mc-veileder-knapp inngang="handlevogn"></mc-veileder-knapp>
 
-          <button class="kjopsknapp">Til kassen</button>
-          <button class="tilbakestill" data-tilbakestill>Tilbakestill demo-handlevogna</button>
+          <div class="gronne-lenker">
+            <a href="#">Checkout uten Klarna</a>
+            <a href="#">Bedriftskunde? Klikk her</a>
+          </div>
+          <details class="samle"><summary>Legg til gavekort</summary><p>Ikke i bruk på testsiden.</p></details>
+          <details class="samle"><summary>Legg til rabattkode</summary><p>Ikke i bruk på testsiden.</p></details>
+          <details class="samle"><summary>Legg inn kommentar</summary><p>Ikke i bruk på testsiden.</p></details>
         </aside>
       </div>
-      <section class="anbefalt">
-        <h2>Flere produkter</h2>
+      <section class="anbefalt" id="flere-produkter" aria-labelledby="flere-tittel">
+        <h2 id="flere-tittel">Flere produkter</h2>
         <div class="anbefalt-liste" data-anbefalt></div>
+        <button class="vis-flere" type="button" data-vis-flere>Vis flere produkter</button>
       </section>
     </main>
+    <footer class="bunn" data-bunn></footer>
 
     <script type="module">
-      import { demokatalog, kroner, handlevogn } from "./demo.js";
+      import { demokatalog, kroner, handlevogn, totalt, mva, delNavn, ikonVogn, bildePlassholder } from "./demo.js";
       const liste = document.querySelector("[data-liste]");
       const anbefalt = document.querySelector("[data-anbefalt]");
+      const soppel = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      document.querySelector("[data-kasse]").innerHTML = ikonVogn + "<span>Gå til kassen</span>";
+      const tekst = (el, sel, t) => (el.querySelector(sel).textContent = t);
+
+      function rad(v) {
+        const { tittel, beskrivelse } = delNavn(v.navn);
+        const li = document.createElement("li");
+        li.className = "vogn-rad";
+        li.innerHTML = `
+          <div class="vogn-bilde" aria-hidden="true"></div>
+          <div class="vogn-info">
+            <a class="vogn-navn"></a>
+            <span class="vogn-beskrivelse"></span>
+            <span class="vogn-varenr"></span>
+            <p class="lagerlinje"></p>
+          </div>
+          <div class="trinn">
+            <input type="number" min="1" max="99" aria-label="Antall" />
+            <div class="piler"><button type="button" aria-label="Øk antall">▲</button><button type="button" aria-label="Senk antall">▼</button></div>
+          </div>
+          <span class="vogn-pris"></span>
+          <button class="fjern" type="button" aria-label="Fjern fra handlevogna">${soppel}</button>`;
+        bildePlassholder(li.querySelector(".vogn-bilde"), v.kategori);
+        const navn = li.querySelector(".vogn-navn");
+        navn.href = "./produkt.html?vare=" + encodeURIComponent(v.varenr);
+        navn.textContent = tittel;
+        tekst(li, ".vogn-beskrivelse", beskrivelse);
+        tekst(li, ".vogn-varenr", "Varenr.: " + v.varenr);
+        tekst(li, ".lagerlinje", v.lagerstatus ?? "Ukjent lagerstatus");
+        tekst(li, ".vogn-pris", kroner(v.pris * v.antall));
+        const felt = li.querySelector("input");
+        felt.value = String(v.antall);
+        felt.addEventListener("change", () => handlevogn.settAntall(v.varenr, parseInt(felt.value, 10) || 0));
+        const [pluss, minus] = li.querySelectorAll(".piler button");
+        pluss.addEventListener("click", () => handlevogn.settAntall(v.varenr, v.antall + 1));
+        minus.addEventListener("click", () => handlevogn.settAntall(v.varenr, v.antall - 1));
+        li.querySelector(".fjern").addEventListener("click", () => handlevogn.fjern(v.varenr));
+        return li;
+      }
+
+      // Product cards built like multicom.no's: brand and name apart, stock line, price, "Kjøp".
+      function kort(v) {
+        const merke = v.navn.includes(" - ") ? v.navn.split(" - ")[0] : "";
+        const { tittel } = delNavn(merke ? v.navn.slice(merke.length + 3) : v.navn);
+        const d = document.createElement("article");
+        d.className = "anbefalt-kort";
+        d.innerHTML = `
+          <a class="kort-lenke">
+            <div class="kort-bilde" aria-hidden="true"></div>
+            <div class="kort-innhold">
+              <h3 class="kort-navn"><b class="kort-merke"></b> <span class="kort-tittel"></span></h3>
+              <p class="lagerlinje"></p>
+            </div>
+          </a>
+          <div class="kort-bunn"><span class="kort-pris"></span><button type="button">Kjøp</button></div>`;
+        bildePlassholder(d.querySelector(".kort-bilde"), v.kategori);
+        d.querySelector(".kort-lenke").href = "./produkt.html?vare=" + encodeURIComponent(v.varenr);
+        tekst(d, ".kort-merke", merke);
+        tekst(d, ".kort-tittel", tittel);
+        tekst(d, ".lagerlinje", v.lagerstatus ?? "Ukjent lagerstatus");
+        tekst(d, ".kort-pris", kroner(v.pris));
+        const knapp = d.querySelector("button");
+        knapp.setAttribute("aria-label", "Kjøp " + v.navn);
+        knapp.addEventListener("click", () => handlevogn.leggTil(v.varenr));
+        return d;
+      }
+
       function tegn() {
         const varer = handlevogn.varer();
-        liste.replaceChildren(...varer.map((v) => {
-          const li = document.createElement("li");
-          li.className = "vogn-rad";
-          li.innerHTML = '<a class="navn"></a><span class="pris"></span><button class="fjern">Fjern</button>';
-          const a = li.querySelector(".navn");
-          a.href = "./produkt.html?vare=" + v.varenr;
-          a.textContent = v.navn;
-          const kat = document.createElement("span"); kat.className = "kat"; kat.textContent = v.kategori; a.append(kat);
-          li.querySelector(".pris").textContent = kroner(v.pris);
-          li.querySelector(".fjern").addEventListener("click", () => handlevogn.fjern(v.varenr));
-          return li;
-        }));
-        if (!varer.length) liste.innerHTML = '<li class="vogn-rad">Handlevogna er tom.</li>';
-        document.querySelector("[data-sum]").textContent = kroner(varer.reduce((s, v) => s + v.pris, 0));
+        document.body.classList.toggle("tom-vogn", !varer.length);
+        if (varer.length) liste.replaceChildren(...varer.map(rad));
+        else liste.replaceChildren();
+        const sum = totalt(varer);
+        document.querySelector("[data-sum]").textContent = kroner(sum);
+        document.querySelector("[data-mva]").textContent = mva(sum);
         const iVogn = new Set(varer.map((v) => v.varenr));
-        anbefalt.replaceChildren(...demokatalog.filter((v) => !iVogn.has(v.varenr)).map((v) => {
-          const d = document.createElement("div");
-          d.className = "anbefalt-kort";
-          d.innerHTML = "<strong></strong><span></span><button>Legg i handlevogn</button>";
-          d.querySelector("strong").textContent = v.navn;
-          d.querySelector("span").textContent = kroner(v.pris);
-          d.querySelector("button").addEventListener("click", () => handlevogn.leggTil(v.varenr));
-          return d;
-        }));
+        const andre = demokatalog.filter((v) => !iVogn.has(v.varenr));
+        // One row like multicom.no's "Bestselgere"; the rest behind a button.
+        anbefalt.replaceChildren(...andre.slice(0, visAlle ? andre.length : 5).map(kort));
+        visFlere.hidden = visAlle || andre.length <= 5;
       }
+      let visAlle = false;
+      const visFlere = document.querySelector("[data-vis-flere]");
+      visFlere.addEventListener("click", () => { visAlle = true; tegn(); });
       document.addEventListener("handlevogn-endret", tegn);
-      document.querySelector("[data-tilbakestill]").addEventListener("click", () => handlevogn.tilbakestill());
+      document.querySelectorAll("[data-tilbakestill]").forEach((b) => b.addEventListener("click", () => handlevogn.tilbakestill()));
       tegn();
     </script>
     <script type="module" src="/src/main.tsx"></script>

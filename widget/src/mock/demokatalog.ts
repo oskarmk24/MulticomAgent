@@ -17,6 +17,8 @@ export type Raa = {
 
 export type DemoVare = Vare & {
   kategori: string;
+  /** The scraped specifications as they are, for the demo product page's specification table. */
+  raa: Record<string, unknown>;
   spes: {
     socket?: string;
     sockets?: string[];
@@ -40,6 +42,7 @@ export const tilVare = (r: Raa): DemoVare => {
     kategori: r.kategori,
     url: r.url,
     lagerstatus: tekst(s.lagerstatus),
+    raa: s,
     spes: {
       socket: erKjoler ? undefined : sokkel,
       sockets: erKjoler && sokkel ? sokkel.split(",").map((x) => x.trim()) : undefined,

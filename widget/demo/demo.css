@@ -1,54 +1,292 @@
-/* A local stand-in for a multicom.no page, only so the widget can be tried in its real setting.
-   Not published anywhere. */
+/* A local stand-in for multicom.no pages, only so the widget can be tried in its real setting.
+   Not published anywhere. Sizes and colours are measured from multicom.no at 1440 px (23.11.2026):
+   content 1200 px wide, header 165 px, cart 720 + 440 px. */
 :root {
   --bg: #1b273a; --bg-dyp: #111b2b; --flate: #273043; --kant: #3b4862;
-  --tekst: #fff; --dempet: #aeb8c9; --lime: #ccee3f; --ok: #8bd46f;
+  --stripe: #343f56; --stripe-lys: #3b4862; --linje: #484d54;
+  --tekst: #fff; --dempet: #bdbdbd; --lime: #ccee3f; --gronn: #50883e; --ok: #8bd46f;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--tekst); font-family: Lato, "Helvetica Neue", Arial, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--tekst); font: 16px/1.5 Lato, "Helvetica Neue", Arial, sans-serif; }
 a { color: inherit; }
-.demo-banner { background: var(--lime); color: var(--bg); text-align: center; font-size: 13px; font-weight: 700; padding: 6px 16px; }
-.topp { background: var(--bg-dyp); border-bottom: 1px solid var(--kant); }
-.topp-indre { max-width: 1240px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 20px; }
-.logo { font-size: 26px; font-weight: 900; letter-spacing: -.5px; text-decoration: none; }
-.logo span { color: var(--lime); }
-.sok { flex: 1; display: flex; align-items: center; gap: 10px; background: #fff; color: #333; border-radius: 4px; padding: 10px 14px; font-size: 15px; }
-.sok input { border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; }
-.vogn { text-decoration: none; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
-.vogn-antall { background: var(--lime); color: var(--bg); border-radius: 999px; padding: 0 8px; font-size: 13px; font-weight: 900; }
-main { max-width: 1240px; margin: 0 auto; padding: 16px; }
-.brodsmuler { font-size: 13px; color: var(--dempet); margin-bottom: 20px; }
-.produkt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
-.produktbilde { background: #fff; border-radius: 4px; aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--bg); font-weight: 900; font-size: 28px; }
-.produkt h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; }
-.undertittel { color: var(--dempet); margin: 0 0 16px; }
-.punkter { padding-left: 18px; color: var(--dempet); line-height: 1.7; }
-.pris-liten { font-size: 13px; color: var(--dempet); margin-top: 24px; }
-.pris-stor { font-size: 48px; font-weight: 900; margin: 0 0 16px; }
-.kjop { display: flex; gap: 10px; margin-bottom: 12px; }
-.antall { width: 64px; border-radius: 4px; border: 1px solid var(--kant); background: var(--flate); color: var(--tekst); font: inherit; text-align: center; }
-.kjopsknapp { flex: 1; min-height: 52px; background: var(--lime); color: var(--bg); border: 0; border-radius: 4px; font: inherit; font-weight: 900; font-style: italic; font-size: 18px; text-transform: uppercase; cursor: pointer; }
-.lagerlinje { color: var(--ok); font-size: 14px; margin: 14px 0 0; }
-.varenr { font-size: 12px; color: var(--dempet); margin-top: 10px; }
-h2 { font-size: 24px; }
-.vogn-liste { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.vogn-rad { display: flex; align-items: center; gap: 16px; background: var(--flate); border: 1px solid var(--kant); border-radius: 4px; padding: 14px; }
-.vogn-rad .navn { flex: 1; font-weight: 700; }
-.vogn-rad .kat { display: block; font-weight: 400; font-size: 13px; color: var(--dempet); }
-.vogn-rad .pris { font-weight: 900; font-size: 18px; white-space: nowrap; }
-.fjern { background: none; border: 1px solid var(--kant); color: var(--dempet); border-radius: 4px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
-.vogn-oppsett { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
-.oppsummering { background: var(--flate); border: 1px solid var(--kant); border-radius: 4px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-.sum { display: flex; justify-content: space-between; font-size: 22px; font-weight: 900; }
-.tilbakestill { background: none; border: 0; color: var(--dempet); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; padding: 0; align-self: flex-start; }
-.anbefalt { margin-top: 32px; }
-.anbefalt-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.anbefalt-kort { background: var(--flate); border: 1px solid var(--kant); border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-.anbefalt-kort button { background: var(--lime); color: var(--bg); border: 0; border-radius: 4px; padding: 8px; font: inherit; font-weight: 900; cursor: pointer; }
-@media (max-width: 800px) {
-  .produkt, .vogn-oppsett { grid-template-columns: 1fr; gap: 20px; }
-  .topp-indre { flex-wrap: wrap; }
-  .sok { order: 3; flex-basis: 100%; }
-  .produkt h1 { font-size: 26px; }
-  .pris-stor { font-size: 38px; }
+button { font: inherit; color: inherit; }
+.demo-banner { background: var(--lime); color: #000; text-align: center; font-size: 13px; font-weight: 700; padding: 6px 16px; }
+
+/* Same frame everywhere: 1200 px content, 16 px gutter on small screens. */
+.ramme, main { max-width: 1232px; margin: 0 auto; padding: 0 16px; }
+
+/* ---------- Header ---------- */
+.topp { background: var(--bg); min-height: 165px; } /* reserved before topp.js fills it, so the page does not jump */
+.topp a { text-decoration: none; }
+.topp button { background: none; border: 0; cursor: pointer; padding: 0; }
+
+.toppstripe { background: var(--stripe); }
+.toppstripe-indre { display: flex; align-items: stretch; height: 35px; font-size: 14px; }
+.kundetype { display: flex; align-items: center; gap: 20px; }
+.kundetype a { color: var(--tekst); font-weight: 300; }
+.kundetype a.aktiv { font-weight: 900; }
+.skille { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.35); }
+.trustpilot {
+  margin-left: auto; width: 642px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--stripe-lys); font-size: 14px;
 }
+.trustpilot strong { font-size: 18px; font-weight: 700; margin-right: 4px; }
+.tp-stjerner { display: inline-flex; gap: 2px; }
+.tp-stjerne { width: 20px; height: 20px; display: grid; place-items: center; background: #00b67a; color: #fff; }
+.tp-stjerne svg { width: 14px; height: 14px; }
+.tp-tom { background: linear-gradient(90deg, #00b67a 25%, #dcdce6 25%); }
+.tp-antall { text-decoration: underline !important; font-weight: 700; }
+.tp-merke { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
+.tp-logo { color: #00b67a; display: inline-flex; }
+.tp-logo svg { width: 18px; height: 18px; }
+.tema { width: 54px; display: grid; place-items: center; color: var(--tekst); }
+.tema svg { width: 22px; height: 22px; }
+
+.logorad { display: flex; align-items: flex-start; gap: 24px; height: 54px; margin-top: 10px; }
+.logo { display: block; color: #e3e6ea; line-height: 0; font-size: 28px; font-weight: 300; }
+.logo svg { width: 164px; height: 41px; display: block; }
+.fordeler { list-style: none; margin: 15px 0 0 auto; padding: 0; display: flex; gap: 20px; font-size: 14px; line-height: 14px; }
+.fordeler li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fordeler svg { width: 24px; height: 24px; flex: none; }
+.fordeler li:last-child svg { width: 22px; height: 16px; }
+
+.navrad { display: flex; align-items: center; height: 45px; margin-top: 10px; }
+.topp { padding-bottom: 11px; } /* header ends at 165 px, like multicom.no */
+.produktmeny { display: flex; align-items: center; font-size: 16px; font-weight: 500; }
+.produktmeny-knapp { width: 56px; height: 40px; border-radius: 4px; background: var(--lime); color: #000; display: grid; place-items: center; }
+.produktmeny-tekst { padding: 0 5px; }
+.sok {
+  flex: 1; min-width: 0; height: 45px; margin-left: 30px; display: flex; align-items: center; gap: 10px;
+  background: #fff; color: #000; border-radius: 6px; padding: 0 14px; font-size: 16px; font-weight: 500;
+}
+.sok svg { flex: none; width: 24px; height: 24px; color: #000; }
+.sok input { border: 0; outline: 0; font: inherit; color: inherit; flex: 1; min-width: 0; background: transparent; }
+.sok input::placeholder { color: #000; opacity: 0.85; }
+.hovedlenker { display: flex; align-items: center; gap: 30px; margin-left: 30px; font-size: 16px; font-weight: 500; }
+.tekstlenke, .ikonlenke { white-space: nowrap; }
+.ikonlenke { display: inline-flex; align-items: center; gap: 5px; position: relative; }
+.ikonlenke svg { width: 24px; height: 24px; }
+.ikonlenke.vogn { margin-right: 5px; }
+.vogn-antall {
+  position: absolute; top: -5px; right: -8px; min-width: 16px; height: 16px; padding: 0 3px;
+  display: grid; place-items: center; border-radius: 8px;
+  background: var(--lime); color: #000; font-size: 12px; font-weight: 500; line-height: 1;
+}
+.vogn-antall:empty, .vogn-antall[data-tom] { display: none; }
+.vogn-sum {
+  position: absolute; top: calc(100% + 4px); right: -6px; padding: 1px 4px; border-radius: 3px;
+  background: var(--lime); color: #000; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap;
+}
+.vogn-sum:empty { display: none; }
+.topp a:hover, .produktmeny:hover .produktmeny-tekst { text-decoration: underline; }
+.topp a:focus-visible, .topp button:focus-visible, .sok:focus-within { outline: 3px solid var(--lime); outline-offset: 2px; }
+
+@media (max-width: 1180px) {
+  .fordeler li:nth-child(1), .tekstlenke { display: none; }
+  .trustpilot { width: auto; padding: 0 24px; }
+}
+@media (max-width: 900px) {
+  .trustpilot, .fordeler { display: none; }
+  .tema { margin-left: auto; }
+  .ikonlenke span:not(.vogn-antall):not(.vogn-sum) { display: none; }
+  .hovedlenker { gap: 18px; margin-left: 16px; }
+  .produktmeny-tekst { display: none; }
+  .sok { margin-left: 12px; }
+}
+@media (max-width: 560px) {
+  .navrad { flex-wrap: wrap; height: auto; row-gap: 12px; padding-bottom: 12px; }
+  .navrad .sok { order: 3; flex-basis: 100%; margin-left: 0; }
+  .hovedlenker { margin-left: auto; }
+}
+
+main { padding-top: 20px; padding-bottom: 48px; }
+h1 { margin: 0; }
+
+/* ---------- Product page ---------- */
+.brodsmuler { font-size: 16px; color: var(--dempet); margin-bottom: 20px; min-height: 24px; }
+/* The product is filled in after the catalogue loads; reserving its height keeps the page from jumping. */
+@media (min-width: 901px) { .produkt { min-height: 610px; } }
+.brodsmuler a { color: var(--dempet); }
+.produkt { display: grid; grid-template-columns: minmax(0, 530px) minmax(0, 610px); gap: 60px; }
+.produktbilde {
+  width: 462px; max-width: 100%; aspect-ratio: 462 / 346; margin: 27px 0 77px 44px; background: #fff;
+  display: grid; place-items: center; color: #6b717b; font-weight: 700; font-size: 20px;
+}
+.skuer { font-size: 13px; line-height: 1; color: var(--dempet); display: flex; flex-direction: column; gap: 10px; }
+.produkt h1 { font-size: 42px; font-weight: 900; line-height: 1.25; margin: 0 0 20px; }
+.undertittel { font-size: 20px; line-height: 1.4; margin: -8px 0 20px; }
+.punkter { margin: 0 0 24px; padding-left: 18px; line-height: 1.7; }
+.punkter a { color: var(--lime); }
+.pris-liten { font-size: 14px; color: var(--dempet); }
+.pris-stor { font-size: 60px; font-weight: 900; line-height: 1; margin: 4px 0 20px; }
+.kjop { display: flex; height: 50px; margin-bottom: 16px; }
+.antall {
+  width: 60px; height: 50px; border: 1px solid #fff; border-right: 0; border-radius: 4px 0 0 4px;
+  background: var(--bg-dyp); color: #fff; font: inherit; font-size: 22px; text-align: center; -moz-appearance: textfield;
+}
+.antall::-webkit-outer-spin-button, .antall::-webkit-inner-spin-button { -webkit-appearance: none; }
+.trinnpiler { width: 50px; display: flex; flex-direction: column; border: 1px solid #fff; border-radius: 0 4px 4px 0; margin-right: 0; }
+.trinnpiler button { flex: 1; background: var(--bg-dyp); border: 0; color: #fff; cursor: pointer; font-size: 10px; line-height: 1; }
+.trinnpiler button { min-height: 24px; }
+.trinnpiler button + button { box-shadow: inset 0 1px 0 #fff; }
+.trinnpiler button:disabled { color: rgba(255, 255, 255, 0.35); cursor: default; }
+.kjopsknapp {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; margin-left: 0;
+  background: var(--lime); color: #000; border: 0; border-radius: 4px;
+  font-size: 22px; font-weight: 800; font-style: italic; text-transform: uppercase; cursor: pointer;
+}
+.kjop .kjopsknapp { margin-left: 0; }
+.kjopsknapp svg { width: 24px; height: 24px; }
+.kjopsknapp:hover { filter: brightness(0.95); }
+.lagerlinje { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 16px 0 0; }
+.lagerlinje::before { content: "✓"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); font-size: 11px; font-weight: 900; }
+
+/* ---------- Cart page ---------- */
+.vogn-oppsett { display: grid; grid-template-columns: minmax(0, 720px) minmax(0, 440px); gap: 40px; align-items: start; }
+.vogn-oppsett h1 { font-size: 26px; font-weight: 700; line-height: 31px; margin-bottom: 20px; }
+.vogn-liste { list-style: none; padding: 0; margin: 0; }
+.vogn-rad {
+  display: grid; grid-template-columns: 82px minmax(0, 1fr) auto 90px 24px; gap: 24px; align-items: start;
+  padding: 12px 0 24px; border-bottom: 1px solid var(--linje);
+}
+.vogn-tom { padding: 12px 0 24px; border-bottom: 1px solid var(--linje); color: var(--dempet); }
+.vogn-bilde { width: 82px; height: 62px; background: #fff; display: grid; place-items: center; color: #6b717b; font-size: 11px; }
+.vogn-info { min-width: 0; font-size: 15px; }
+.vogn-navn { display: block; font-size: 16px; font-weight: 700; text-decoration: none; }
+.vogn-navn:hover { text-decoration: underline; }
+.vogn-beskrivelse { display: block; margin-top: 2px; }
+.vogn-varenr { display: block; font-size: 14px; margin-top: 4px; }
+.vogn-info .lagerlinje { margin-top: 8px; }
+.trinn { display: flex; height: 50px; }
+.trinn input {
+  width: 42px; height: 50px; border: 1px solid var(--linje); border-right: 0; border-radius: 6px 0 0 6px;
+  background: #eff1f2; color: #000; font: inherit; font-weight: 700; text-align: center; padding: 0 4px; -moz-appearance: textfield;
+}
+.trinn input::-webkit-outer-spin-button, .trinn input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.trinn .piler { display: flex; flex-direction: column; width: 26px; border: 1px solid var(--linje); border-radius: 0 6px 6px 0; overflow: hidden; }
+.trinn .piler button { flex: 1; background: #eff1f2; border: 0; color: #000; font-size: 8px; line-height: 1; cursor: pointer; padding: 0; }
+.trinn .piler button { min-height: 24px; }
+.trinn .piler button + button { box-shadow: inset 0 1px 0 var(--linje); }
+.vogn-pris { font-weight: 700; text-align: right; padding-top: 8px; white-space: nowrap; }
+.fjern { background: none; border: 0; color: #fff; cursor: pointer; padding: 6px 0 0; }
+.fjern svg { width: 20px; height: 20px; }
+
+.sum-boks { background: var(--bg-dyp); border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.sum-rad { display: flex; justify-content: space-between; line-height: 24px; }
+.sum-rad + .sum-rad { font-weight: 700; }
+.kasse { margin-top: 16px; width: 100%; height: 50px; }
+.vogn-oppsett mc-veileder-knapp { display: block; margin-top: 12px; }
+.gronne-lenker { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 24px; }
+.gronne-lenker a { color: #6aa152; font-weight: 500; text-decoration: none; }
+.gronne-lenker a:hover { text-decoration: underline; }
+.samle { margin-top: 10px; background: var(--bg-dyp); border-radius: 4px; }
+.samle:first-of-type { margin-top: 24px; }
+.samle summary { list-style: none; cursor: pointer; padding: 8px 24px; min-height: 40px; display: flex; align-items: center; justify-content: space-between; }
+.samle summary::-webkit-details-marker { display: none; }
+.samle summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--gronn); border-bottom: 2px solid var(--gronn); transform: rotate(45deg) translateY(-3px); }
+.samle[open] summary::after { transform: rotate(-135deg); }
+.samle p { margin: 0; padding: 0 24px 16px; color: var(--dempet); font-size: 14px; }
+.tilbakestill { background: none; border: 0; color: var(--dempet); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; margin-top: 20px; }
+
+/* More products, as multicom.no's product cards */
+.anbefalt { margin-top: 48px; }
+.anbefalt h2 { font-size: 26px; font-weight: 700; margin: 0 0 20px; }
+.anbefalt-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.anbefalt-kort { background: var(--bg-dyp); border-radius: 4px; overflow: hidden; display: flex; flex-direction: column; }
+.kort-lenke { display: flex; flex-direction: column; flex: 1; text-decoration: none; }
+.kort-lenke:hover .kort-tittel { text-decoration: underline; }
+.anbefalt-kort .kort-bilde { height: 160px; background: #fff; display: grid; place-items: center; color: #6b717b; font-size: 12px; }
+.kort-innhold { padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.kort-navn { margin: 0; font-size: 16px; font-weight: 400; line-height: 1.35; }
+.kort-merke { font-weight: 900; }
+.kort-innhold .lagerlinje { margin: 0; }
+.kort-bunn { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 16px; }
+.kort-pris { font-size: 22px; font-weight: 900; }
+.kort-bunn button {
+  height: 36px; padding: 0 18px; background: var(--lime); color: #000; border: 0; border-radius: 4px; cursor: pointer;
+  font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 15px;
+}
+
+/* Empty cart, as on multicom.no */
+.tom-melding { display: none; text-align: center; padding: 48px 0 24px; }
+.tom-vogn .tom-melding { display: block; }
+.tom-vogn .vogn-oppsett { display: none; }
+.tom-melding h1 { font-size: 42px; font-weight: 900; }
+.tom-melding p { margin: 8px 0 24px; }
+.tom-knapp { display: inline-flex; height: 50px; padding: 0 32px; text-decoration: none; }
+.tom-melding .tilbakestill { display: block; margin: 16px auto 0; }
+
+/* Product page extras */
+.produktnavn { margin: 0 0 20px; }
+.produktnavn .produktnavn-tittel { display: block; }
+.produktnavn .undertittel { display: block; font-size: 20px; font-weight: 400; line-height: 1.4; margin: 8px 0 0; }
+.pris-linje { display: flex; align-items: flex-end; justify-content: space-between; }
+.onskeliste { background: none; border: 0; color: #fff; cursor: pointer; padding: 8px; margin-bottom: 20px; }
+.onskeliste svg { width: 28px; height: 28px; display: block; }
+.onskeliste[aria-pressed="true"] svg path { fill: var(--lime); stroke: var(--lime); }
+.leveringslinjer { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.leveringslinjer .lagerlinje { margin: 0; }
+.infolinje { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.infolinje svg { width: 22px; height: 18px; flex: none; }
+.spesifikasjoner { margin-top: 48px; max-width: 890px; }
+.spes-tittel { font-size: 18px; font-weight: 700; margin: 0 0 16px; padding-bottom: 8px; border-bottom: 3px solid var(--lime); display: inline-block; }
+.spes-tabell { width: 100%; border-collapse: collapse; }
+.spes-tabell caption { text-align: left; font-weight: 700; padding: 8px; background: var(--bg-dyp); }
+.spes-tabell th, .spes-tabell td { text-align: left; font-weight: 400; padding: 8px; height: 42px; border-bottom: 1px solid var(--linje); }
+.spes-tabell th { width: 66%; }
+.spes-tabell tr:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
+
+/* Newsletter band and footer, as on multicom.no */
+.bunn { margin-top: 64px; }
+.nyhetsbrev-band { background: #eff1f2; padding: 50px 0; }
+.nyhetsbrev {
+  background: #fff; color: #000; border-radius: 8px; padding: 16px 40px; min-height: 100px;
+  display: flex; align-items: center; gap: 24px;
+}
+.nyhetsbrev > div { flex: 1; min-width: 0; }
+.nyhetsbrev p { margin: 0; }
+.nyhetsbrev-tittel { font-weight: 900; }
+.epost { position: relative; flex: 0 1 454px; }
+.epost svg { position: absolute; left: 16px; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); color: #000; }
+.epost input { width: 100%; height: 44px; border: 1px solid #c9ced6; border-radius: 6px; padding: 0 15px 0 50px; font: inherit; font-weight: 500; }
+.send { height: 44px; padding: 0 25px; background: var(--lime); color: #000; border: 0; border-radius: 4px; cursor: pointer; }
+.bunn-kolonner { display: grid; grid-template-columns: 300px 300px 1fr; padding-top: 30px; padding-bottom: 48px; }
+.bunn-tittel { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+.bunn-kolonner ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bunn-kolonner a { text-decoration: none; }
+.bunn-kolonner a:hover { text-decoration: underline; }
+.dempet { color: var(--dempet); }
+.skjult { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .produkt, .vogn-oppsett { grid-template-columns: 1fr; gap: 24px; }
+  .nyhetsbrev { flex-wrap: wrap; padding: 16px 20px; }
+  .epost { flex-basis: 100%; }
+  .bunn-kolonner { grid-template-columns: 1fr; gap: 24px; }
+  .produkt h1 { font-size: 30px; }
+  .produktbilde { margin: 0 auto 24px; }
+  .pris-stor { font-size: 44px; }
+}
+@media (max-width: 560px) {
+  .vogn-rad { grid-template-columns: 64px minmax(0, 1fr) 24px; gap: 12px; }
+  .vogn-bilde { width: 64px; height: 48px; }
+  .vogn-rad .trinn { grid-column: 2; }
+  .vogn-rad .vogn-pris { grid-column: 2; text-align: left; padding-top: 0; }
+  .vogn-rad .fjern { grid-column: 3; grid-row: 1; }
+  .kjopsknapp { font-size: 18px; }
+}
+
+.vis-flere { display: block; margin: 24px auto 0; height: 44px; padding: 0 28px; background: none; border: 2px solid var(--lime); border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; }
+.vis-flere:hover { background: var(--lime); color: #000; }
+
+/* Image placeholders: category icon and name (the scraped data has no product images) */
+.plassholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #6b717b; font-weight: 700; }
+.plassholder svg { width: 40%; max-width: 120px; height: auto; aspect-ratio: 1; }
+.produktbilde.plassholder { font-size: 18px; }
+.vogn-bilde.plassholder { gap: 0; }
+.vogn-bilde.plassholder svg { width: 34px; height: 34px; }
+.vogn-bilde.plassholder span { display: none; }
+.kort-bilde.plassholder { font-size: 13px; gap: 8px; }
+.kort-bilde.plassholder svg { width: 64px; height: 64px; }
+/* The placeholders were grids before; as grids the icon and the name drift apart. */
+.anbefalt-kort .kort-bilde.plassholder, .vogn-rad .vogn-bilde.plassholder, .produkt .produktbilde.plassholder { display: flex; }
