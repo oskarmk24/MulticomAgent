@@ -83,12 +83,30 @@ function svarPa(melding: string, k: Kontekst): Hendelse[] {
     ];
   }
 
+  if (/^\s*(hei|hallo|heisann|hey|hi|god (morgen|dag|kveld)|morn)\b/.test(m)) {
+    const hvor = produkt ? `Spør meg gjerne om **${kortNavn(produkt)}**` : "Spør meg gjerne om delene i handlevogna";
+    return [
+      tekst(`Hei! Jeg er kjøpsveilederen. Jeg hjelper deg å finne PC-deler som passer sammen. ${hvor}.`),
+      blokk({ type: "forslag", sporsmal: forslagSomVirker(produkt) }),
+    ];
+  }
+
   return [
     tekst(
-      "Dette er et testsvar. Når veilederen er koblet til produktdataene, svarer den på spørsmål om produktet og sjekker at delene dine passer sammen.",
+      "Det kan jeg ikke svare på ennå. Nå kjører jeg med **testsvar**, fordi jeg ikke er koblet til den ekte veilederen. " +
+        "Da kan jeg bare vise noen få ferdige eksempler: sjekke handlevogna, finne kjøler og hovedkort til en prosessor, " +
+        "og sende deg videre til kundeservice.\n\n" +
+        "For ekte svar på alle spørsmål må backend kjøre. Start alt med **./start.sh** (Mac) eller **start.ps1** (Windows).",
     ),
-    blokk({ type: "forslag", sporsmal: ["Følger det med kjøler?", "Hvilke hovedkort passer?", "Jeg vil snakke med et menneske"] }),
+    blokk({ type: "forslag", sporsmal: forslagSomVirker(produkt) }),
   ];
+}
+
+/** Suggestions the test answers can actually answer on this page. */
+function forslagSomVirker(produkt?: DemoVare): string[] {
+  const forslag = ["Passer delene i handlevogna mi sammen?"];
+  if (produkt?.kategori === "CPU") forslag.unshift("Følger det med kjøler?", "Hvilke hovedkort passer?");
+  return [...forslag, "Jeg vil snakke med et menneske"];
 }
 
 const kortNavn = (v: Vare) => v.navn.replace(/ Prosessor$| Hovedkort$/, "");

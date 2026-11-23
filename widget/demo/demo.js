@@ -49,29 +49,44 @@ export const handlevogn = {
   tilbakestill: () => lagre([...START], {}),
 };
 
-// Test answers or the real backend: ?api=http://localhost:8787 turns the backend on, ?api= turns it off.
+// Test answers or the real backend. Without a choice the page uses the backend on localhost:8787
+// when it answers, else test answers. ?api=<url> picks a backend, ?api= picks test answers.
 // The choice is kept for the browser tab, so links between the demo pages keep it.
 const API_NOKKEL = "mc-demo-api";
 const STANDARD_API = "http://localhost:8787";
 const parametre = new URLSearchParams(location.search);
 try {
-  if (parametre.has("api")) {
-    const valgt = parametre.get("api");
-    valgt ? sessionStorage.setItem(API_NOKKEL, valgt) : sessionStorage.removeItem(API_NOKKEL);
-  }
+  if (parametre.has("api")) sessionStorage.setItem(API_NOKKEL, parametre.get("api") ?? "");
 } catch { /* demo only */ }
-let api;
-try { api = sessionStorage.getItem(API_NOKKEL) || undefined; } catch { api = undefined; }
+let valg = null; // null: no choice, "": test answers, else a backend URL
+try { valg = sessionStorage.getItem(API_NOKKEL); } catch { valg = null; }
+let api = valg || undefined;
 
 // The integration contract: set before the widget script loads (and before the await below).
+// The widget reads `api` on every message, so setting it after the backend check still counts.
 window.MulticomVeilederConfig = {
   hentHandlevogn: () => handlevogn.varer(),
   leggIHandlevogn: async (varenr) => handlevogn.leggTil(varenr),
   api,
 };
 
+/** True when the backend answers at all. /openapi.json is FastAPI's own page and loads no models. */
+async function backendSvarer(url) {
+  try {
+    const r = await fetch(`${url}/openapi.json`, { signal: AbortSignal.timeout(1500) });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+const backendSjekk = valg === null ? backendSvarer(STANDARD_API) : Promise.resolve(false);
+
 // The catalogue: scraped multicom.no data when it exists locally, else made-up products (see vite.config.ts).
-const svar = await fetch("/demo/katalog.json").then((r) => r.json());
+const [svar, fantBackend] = await Promise.all([fetch("/demo/katalog.json").then((r) => r.json()), backendSjekk]);
+if (fantBackend) {
+  api = STANDARD_API;
+  window.MulticomVeilederConfig.api = api;
+}
 settKatalog(svar.produkter);
 export const datakilde = svar.kilde;
 export const ekteData = svar.kilde === "data_test.json";
@@ -94,7 +109,12 @@ if (bryter) {
   lenke.href = `${location.pathname}?${ny}`;
   lenke.textContent = api ? "Bytt til testsvar" : "Bytt til backend";
   const data = ekteData ? `${demokatalog.length} produkter hentet fra multicom.no` : "oppdiktede demoprodukter";
-  bryter.append(`Data: ${data}. Svar: ${api ? `backend (${api})` : "testsvar"}. `, lenke);
+  const kilde = api
+    ? `backend (${api})`
+    : valg === null
+      ? `testsvar, fordi backend ikke svarer på ${STANDARD_API}. Start alt med ./start.sh`
+      : "testsvar";
+  bryter.append(`Data: ${data}. Svar: ${kilde}. `, lenke);
 }
 
 /** Total and VAT the way multicom.no shows them: prices include 25 % VAT, so VAT is a fifth of the total. */
