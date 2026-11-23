@@ -1,5 +1,5 @@
 import re
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from langchain_core.tools import tool
 
 DIALOG_SYSTEM_PROMPT = """Du er Multicoms hyggelige og hjelpsomme tekniske rådgiver.
@@ -43,17 +43,40 @@ def remove_emojis(text: str) -> str:
     return re.sub(r"[ \t]+$", "", cleaned, flags=re.MULTILINE)
 
 
-def remove_emojis_from_content(content: Any) -> Any:
+# "Multicoms" with nothing after it to own ("Velkommen til Multicoms.") is the name written wrong.
+# "Multicoms kundeservice" is an ordinary genitive and is kept.
+_NAME_AS_GENITIVE = re.compile(r"\bMulticoms(?=[ \t]*(?:[.,!?:;)*_]|$))", re.MULTILINE)
+
+
+def correct_company_name(text: str) -> str:
+    """The shop is called Multicom: "Velkommen til Multicoms!" -> "Velkommen til Multicom!".
+
+    Done in code and not by rewording the prompt, because a small local model's answers
+    change in unrelated ways when the prompt does (rewording it made eval scenario H fail).
+    """
+    return _NAME_AS_GENITIVE.sub("Multicom", text)
+
+
+def _change_text(content: Any, change: Callable[[str], str]) -> Any:
     """Message content is text, or (e.g. Anthropic) a list of blocks where only text blocks are shown."""
     if isinstance(content, str):
-        return remove_emojis(content)
+        return change(content)
     if isinstance(content, list):
         return [
-            {**block, "text": remove_emojis(block["text"])}
+            {**block, "text": change(block["text"])}
             if isinstance(block, dict) and isinstance(block.get("text"), str) else block
             for block in content
         ]
     return content
+
+
+def remove_emojis_from_content(content: Any) -> Any:
+    return _change_text(content, remove_emojis)
+
+
+def clean_reply_content(content: Any) -> Any:
+    """Everything that is corrected in a reply before the customer sees it."""
+    return _change_text(content, lambda text: correct_company_name(remove_emojis(text)))
 
 
 @tool

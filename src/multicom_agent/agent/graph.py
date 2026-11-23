@@ -14,7 +14,7 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
 from langgraph.checkpoint.memory import MemorySaver
 
-from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS, remove_emojis_from_content
+from multicom_agent.agent.dialog import DIALOG_SYSTEM_PROMPT, DIALOG_TOOLS, clean_reply_content
 from multicom_agent.agent.guards import (
     PRICE_FALLBACK_REPLY,
     PRICE_RETRY_NOTE,
@@ -76,9 +76,9 @@ def create_agent_graph(
 
         def ask_model(prompt_messages: list[BaseMessage]) -> BaseMessage:
             reply = model_with_tools.invoke(prompt_messages)
-            # The prompt says no emojis; this makes sure, whatever the model writes.
+            # No emojis and the right shop name, whatever the model writes.
             if isinstance(reply, AIMessage):
-                reply = reply.model_copy(update={"content": remove_emojis_from_content(reply.content)})
+                reply = reply.model_copy(update={"content": clean_reply_content(reply.content)})
             return reply
 
         def invented(reply: BaseMessage) -> list[int]:
