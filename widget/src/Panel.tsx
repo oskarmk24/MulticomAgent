@@ -86,11 +86,15 @@ export function Panel({ buss, config }: { buss: EventTarget; config: VertConfig 
       const ny = (e as CustomEvent<ApneDetalj>).detail.inngang;
       forrigeFokus.current = (document.activeElement as HTMLElement) ?? null;
       settApen(true);
-      // A cart check always starts fresh, because the cart may have changed.
+      // The panel opens blank and waits for the customer. The exception is the cart button,
+      // whose label ("Sjekk at delene passer sammen") asks for the check, so it runs straight away
+      // and starts fresh each time, because the cart may have changed.
       // Reopening from the same product keeps the conversation.
-      if (ny === "handlevogn" || ny !== inngang || meldinger.length === 0) {
+      if (ny === "handlevogn" || ny !== inngang) {
         settInngang(ny);
         settMeldinger([]);
+      }
+      if (ny === "handlevogn") {
         const k = await byggKontekst(ny, config);
         kontekst.current = k;
         kjor(null, k);
