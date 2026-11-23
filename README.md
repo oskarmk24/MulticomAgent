@@ -57,6 +57,40 @@ Første gang lager skriptet Python-miljøet, installerer pakkene og lager `.env`
 
 Skriptet sier fra hvis Ollama ikke kjører, en modell mangler eller `data_test.json` ikke finnes.
 
+### Eller: start med Docker
+
+Ett Docker-bilde inneholder alt: koden, Python, Node og produktdataene. Mottakeren trenger bare [Docker Desktop](https://www.docker.com/products/docker-desktop/), ikke Git, Python eller Node.
+
+**Den som lager bildet** (fra prosjektmappen, med `data_test.json` på plass):
+
+```bash
+docker build --platform linux/amd64 -t multicom-kjopsveileder .
+```
+
+```bash
+docker save multicom-kjopsveileder -o kjopsveileder.tar
+```
+
+Del `kjopsveileder.tar` i prosjektgruppen på samme måte som `data_test.json` (Teams/OneDrive). `linux/amd64` kjører på Windows, Linux og Intel-Mac, og på Mac med M-brikke gjennom Docker sin emulering. Bygger du uten `--platform` på en Mac med M-brikke, virker bildet bare på andre slike Macer.
+
+**Mottakeren:**
+
+```bash
+docker load -i kjopsveileder.tar
+```
+
+```bash
+docker run --rm -p 127.0.0.1:5173:5173 -p 127.0.0.1:8787:8787 -e ANTHROPIC_API_KEY=sk-ant-... multicom-kjopsveileder
+```
+
+Åpne <http://localhost:5173/?api=http://localhost:8787>. Stopp med **Ctrl+C**.
+
+- Med `ANTHROPIC_API_KEY` bruker containeren Claude og trenger ikke Ollama. Hver person bruker sin egen nøkkel; den bygges aldri inn i bildet.
+- Uten nøkkel bruker den Ollama på maskinen (`gemma4:e4b` og `bge-m3`, se over). På Linux: legg til `--add-host host.docker.internal:host-gateway`, og start Ollama med `OLLAMA_HOST=0.0.0.0`.
+- Har du repoet, gjør `docker compose up --build` både bygg og start, med innstillingene fra `.env`.
+- Bildet inneholder de ekte produktdataene og Multicoms logo. Del det bare i prosjektgruppen, aldri med `docker push` til et offentlig register, og slett det når prosjektet er ferdig.
+- Docker og `./start.sh` bruker samme porter. Kjør bare én av dem om gangen.
+
 ## Raskere svar med Claude
 
 Gemma lokalt bruker 30–90 sekunder per svar, lengre uten et godt grafikkort. Med Claude kommer svarene på sekunder, men det koster litt per samtale. Sett dette i `.env` (din egen nøkkel, den skal aldri i git):
@@ -83,7 +117,7 @@ Produktsøket bruker fortsatt `bge-m3` i Ollama. Uten Ollama, sett `SOK=ord` for
 
 Multicom har godkjent én innsamling av offentlige produktdata, bare til bruk i dette prosjektet. Derfor:
 
-- `data_test.json` og `.cache/` deles bare i prosjektgruppen, aldri i git eller offentlig.
+- `data_test.json`, `.cache/` og Docker-bilder bygget med dataene deles bare i prosjektgruppen, aldri i git eller offentlig.
 - Skraperen skal ikke kjøres igjen uten at Multicom har sagt ja.
 - Testsidene ligner multicom.no og bruker Multicoms logo. De kjøres bare lokalt og publiseres ikke.
 

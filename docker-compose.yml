@@ -1,0 +1,26 @@
+# Bygg og start bildet fra prosjektmappen, med innstillingene i .env:
+#
+#   docker compose up --build
+#
+# Åpne http://localhost:5173/?api=http://localhost:8787   Stopp med Ctrl+C.
+# For å dele bildet uten repoet: se «Start med Docker» i README.md.
+name: multicom-kjopsveileder
+
+services:
+  kjopsveileder:
+    # Uten eget bildenavn: compose bygger for denne maskinens brikke, og bildet skal ikke forveksles
+    # med multicom-kjopsveileder som bygges med --platform linux/amd64 for deling.
+    build: .
+    # Bare på denne maskinen: testsidene bruker Multicoms logo og skal ikke publiseres.
+    ports:
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # .env peker på localhost, som inne i containeren er containeren selv. Overstyr med DOCKER_OLLAMA_URL.
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      # Gjør host.docker.internal tilgjengelig på Linux også (finnes allerede på Mac og Windows).
+      - "host.docker.internal:host-gateway"

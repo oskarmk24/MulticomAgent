@@ -1,0 +1,10 @@
+# Bare det bildet trenger. .env (nøkler) skal aldri inn i et bilde.
+*
+!backend/
+!widget/
+!assets/
+!docker/
+!data_test.json
+**/node_modules
+**/__pycache__
+**/.pytest_cache
