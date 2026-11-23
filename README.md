@@ -8,6 +8,7 @@ Digital kjøpshjelp som settes rett inn i multicom.no: knapper på produktsiden 
 | [`backend/`](backend/README.md) | FastAPI-tjenesten: språkmodell med verktøy, regler for kompatibilitet og produktsøk |
 | [`slides/`](slides/README.md) | Presentasjoner i Slidev |
 | `tools/multicom_scraper/` | Skraperen som hentet produktdataene (skal ikke kjøres igjen, se avtalen under) |
+| `Dockerfile`, `docker/` | Hele løsningen i ett Docker-bilde, se [Eller: start med Docker](#eller-start-med-docker) |
 
 ## Kom i gang
 
@@ -79,14 +80,22 @@ Del `kjopsveileder.tar` i prosjektgruppen på samme måte som `data_test.json` (
 docker load -i kjopsveileder.tar
 ```
 
+Med Ollama på maskinen (start Ollama-appen og last ned `gemma4:e4b` og `bge-m3` først, se over):
+
+```bash
+docker run --rm -p 127.0.0.1:5173:5173 -p 127.0.0.1:8787:8787 multicom-kjopsveileder
+```
+
+Eller med Claude, uten Ollama (raskere svar, men koster litt per samtale):
+
 ```bash
 docker run --rm -p 127.0.0.1:5173:5173 -p 127.0.0.1:8787:8787 -e ANTHROPIC_API_KEY=sk-ant-... multicom-kjopsveileder
 ```
 
 Åpne <http://localhost:5173/?api=http://localhost:8787>. Stopp med **Ctrl+C**.
 
-- Med `ANTHROPIC_API_KEY` bruker containeren Claude og trenger ikke Ollama. Hver person bruker sin egen nøkkel; den bygges aldri inn i bildet.
-- Uten nøkkel bruker den Ollama på maskinen (`gemma4:e4b` og `bge-m3`, se over). På Linux: legg til `--add-host host.docker.internal:host-gateway`, og start Ollama med `OLLAMA_HOST=0.0.0.0`.
+- Hver person bruker sin egen Anthropic-nøkkel. Den gis med `-e` og bygges aldri inn i bildet.
+- Linux med Ollama: legg til `--add-host host.docker.internal:host-gateway`, og start Ollama med `OLLAMA_HOST=0.0.0.0`.
 - Har du repoet, gjør `docker compose up --build` både bygg og start, med innstillingene fra `.env`.
 - Bildet inneholder de ekte produktdataene og Multicoms logo. Del det bare i prosjektgruppen, aldri med `docker push` til et offentlig register, og slett det når prosjektet er ferdig.
 - Docker og `./start.sh` bruker samme porter. Kjør bare én av dem om gangen.
