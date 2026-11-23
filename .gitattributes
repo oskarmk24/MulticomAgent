@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Start scripts: bash needs LF, Windows PowerShell is happiest with CRLF.
+*.sh text eol=lf
+*.ps1 text eol=crlf
