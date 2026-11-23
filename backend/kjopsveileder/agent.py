@@ -32,6 +32,7 @@ from .sprakmodell import Melding, Sprakmodell, Tur, Verktoy, Verktoykall
 
 MAKS_RUNDER = 6
 MAKS_PRODUKTKORT = 3
+MAKS_FUNNET_KORT = 5  # cards shown for the model when it searched but showed nothing (one per part)
 
 KATEGORIER = ["CPU", "Hovedkort", "RAM", "GPU", "PSU", "Kabinett", "Kjøler", "SSD", "HDD"]
 
@@ -167,6 +168,8 @@ class Vist:
 
     sjekker: set[frozenset[str]] = field(default_factory=set)
     kort: set[str] = field(default_factory=set)
+    # Searches for a kind of part, with their hits and why they match, in the order they ran.
+    sok: dict[str, tuple[list[Produkt], str]] = field(default_factory=dict)
 
 
 def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
@@ -250,6 +253,7 @@ def _utfor(
                 "Er det tydelig at kunden mente ett av dem (for eksempel en skrivefeil), bruk det. "
                 f"Ellers: si at «{navn}» ikke finnes i sortimentet nå, og tilby gjerne et av de lignende."
             )
+        tvetydig = False
         if navn and navn.lower() in melding.lower():
             # The customer named a product. The search ranks any word match, so only products whose
             # name has every word count; if several do, the name is ambiguous and a small model
@@ -257,11 +261,24 @@ def _utfor(
             ord_ = _ord(navn)
             alle_ord = [p for p in treff if ord_ <= _ord(p.navn)]
             if len(alle_ord) > 1:
+                tvetydig = True
                 resultat += (
                     f"\nMERK: «{navn}», som kunden skrev, passer med {len(alle_ord)} produkter: "
                     f"{', '.join(p.navn for p in alle_ord)}. "
                     "Spør kunden hvilket av dem som menes før du sjekker eller anbefaler."
                 )
+        if navn:
+            # "PSU 1000W" can rank an 850 W unit first; only hits with every word may become a card.
+            treff = [p for p, rad in zip(treff, rader) if rad["treff"] == "navn"]
+        if treff and not tvetydig and hva not in vist.sok:
+            hvorfor = ", ".join(
+                x for x in (
+                    f"Sokkel {a['sokkel']}" if a.get("sokkel") else "",
+                    str(a.get("minnetype") or ""),
+                    f"Under {a['maks_pris']:g} kr" if isinstance(a.get("maks_pris"), (int, float)) else "",
+                ) if x
+            )
+            vist.sok[hva] = (treff, hvorfor)
         return f"Søker etter {hva}", [], resultat
 
     if kall.navn == "hent_produkt":
@@ -308,6 +325,13 @@ def _sjekk(
 ) -> tuple[Optional[str], list[Hendelse], str]:
     """Runs the rules and shows the checklist, unless the same parts were already shown in this answer."""
     res = sjekk_bygg(produkter, ukjente, hele_bygget)
+    if not res.punkter:
+        # E.g. a CPU and a graphics card: no rule links them. An empty checklist looks like
+        # "nothing wrong", and the model read it as "they fit".
+        return None, [], (
+            "INGEN SJEKK: Ingen av reglene våre gjelder mellom disse delene, så ingenting ble sjekket. "
+            "Ikke si at de passer sammen. Si heller hvilke deler som mangler for en hel PC."
+        )
     resultat = json.dumps({"oppsummering": res.oppsummering(), "punkter": [pk.model_dump() for pk in res.punkter]}, ensure_ascii=False)
     resultat += _hva_modellen_kan_si(res)
     nokkel = frozenset([p.id for p in produkter] + ukjente)
@@ -332,6 +356,24 @@ def _hva_modellen_kan_si(res: Resultat) -> str:
     if etter_status["ikke_verifisert"]:
         deler.append("Kunne IKKE sjekkes (ukjent, si det til kunden): " + "; ".join(etter_status["ikke_verifisert"]) + ".")
     return "\nKORT: " + " ".join(deler) + " Si bare at noe passer når det står under «Passer»."
+
+
+def _funne_produkter(vist: Vist, utenfor: set[str]) -> list[Hendelse]:
+    """The model searched for parts but showed none of them (small models often describe the hits
+    in text and forget vis_produkter). Show the best hit of each search, decided in code."""
+    kort: list[Hendelse] = []
+    for treff, hvorfor in vist.sok.values():
+        p = next((p for p in treff if p.id not in vist.kort and p.id not in utenfor), None)
+        if p is None:
+            continue
+        vist.kort.add(p.id)
+        kort.append(BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=hvorfor or None)))
+        if len(kort) == MAKS_FUNNET_KORT:
+            break
+    if not kort:
+        return []
+    intro = "Her er det beste treffet for hver del jeg søkte etter. Legg dem i handlevogna, så sjekker jeg at alt passer sammen."
+    return [BlokkHendelse(blokk=TekstBlokk(tekst=intro)), *kort]
 
 
 def _produkter_i_kontekst(k: Kontekst, katalog: Produktkilde) -> tuple[list[Produkt], list[str]]:
@@ -517,6 +559,7 @@ async def svar(
     system = SYSTEM.format(kontekst=kontekst_tekst)
 
     setninger = Setningsfilter()
+    viste_trinn: set[str] = set()
     for _ in range(MAKS_RUNDER):
         tur: Optional[Tur] = None
         filter_ = Tekstfilter()
@@ -540,7 +583,8 @@ async def svar(
             trinn, hendelser, resultat = _utfor(k, katalog, vist, f.melding)
             if logg:
                 logg(k, resultat)
-            if trinn:
+            if trinn and trinn not in viste_trinn:
+                viste_trinn.add(trinn)
                 yield TrinnHendelse(tekst=trinn)
             for h in hendelser:
                 noe_vist = True
@@ -549,16 +593,22 @@ async def svar(
         if not (tur and tur.verktoykall):
             break  # Calls rescued from text are shown, but the small model gets no further round.
 
+    if not vist.kort and (funnet := _funne_produkter(vist, {p.id for p in i_kontekst})):
+        noe_vist = True
+        for h in funnet:
+            yield h
+
     # The model said something fits, but no check covered everything on the page and in the cart
     # (none at all, or one that left parts out): run the rules on all of it and show the truth.
     alt_i_kontekst = {p.id for p in i_kontekst} | set(ukjente_i_kontekst)
     dekket = any(alt_i_kontekst <= s for s in vist.sjekker)
     if not dekket and PASTAND_OM_PASSFORM.search(all_tekst) and len(alt_i_kontekst) >= 2:
         trinn, hendelser, _ = _sjekk(i_kontekst, ukjente_i_kontekst, katalog, vist)
-        yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
-        yield BlokkHendelse(blokk=TekstBlokk(tekst="Her er hva reglene våre sier om delene dine:"))
-        for h in hendelser:
-            yield h
+        if hendelser:
+            yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
+            yield BlokkHendelse(blokk=TekstBlokk(tekst="Her er hva reglene våre sier om delene dine:"))
+            for h in hendelser:
+                yield h
 
     if not noe_vist:
         yield BlokkHendelse(blokk=TekstBlokk(tekst="Beklager, jeg fant ikke et godt svar. Prøv å spørre på en annen måte, eller kontakt kundeservice."))

@@ -234,3 +234,61 @@ def test_desimaltall_deler_ikke_setninger(klient):
     tekst_inn = "Den går opp til 6.0GHz. Den passer."
     modell = SkriptetModell([[tekst_inn[:18], tekst_inn[18:], Tur(tekst_inn, [])]])
     assert synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))) == tekst_inn
+
+
+def produktkort(h: list[dict]) -> list[str]:
+    return [e["blokk"]["vare"]["varenr"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort"]
+
+
+def test_sok_uten_vis_produkter_viser_beste_treff_per_sok(klient):
+    # Gemma searched for every missing part, wrote about them, and never showed a product.
+    modell = SkriptetModell([
+        [Tur("", [
+            Verktoykall("1", "sok_produkter", {"kategori": "Hovedkort", "sokkel": "LGA 1700"}),
+            Verktoykall("2", "sok_produkter", {"kategori": "RAM"}),
+            Verktoykall("3", "sok_produkter", {"kategori": "RAM"}),
+        ])],
+        ["Du mangler hovedkort og minne.", Tur("Du mangler hovedkort og minne.", [])],
+    ])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hva mangler i kurven min?", "kontekst": kontekst}))
+
+    kort = produktkort(h)
+    assert len(kort) == 2
+    assert kort[0] in {"MC-MB-007", "MC-MB-008"}
+    assert kort[1].startswith("DEMO-RAM")
+    assert "MC-CPU-008" not in kort  # already in the cart
+    assert [e["tekst"] for e in h if e["type"] == "trinn"].count("Søker etter RAM") == 1
+
+
+def test_navnesok_gir_ikke_produktkort(klient):
+    # Looking up a product the customer named, to ask which one they mean, is not a recommendation.
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sok_produkter", {"tekst": "Z790", "kategori": "Hovedkort"})])],
+        ["Mener du ASUS eller MSI?", Tur("Mener du ASUS eller MSI?", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer Z790 med i9?"}))
+    assert produktkort(h) == []
+
+
+def test_sjekk_uten_regler_viser_ingen_tom_boks_og_sier_fra_til_modellen(klient):
+    # No rule links a CPU and memory that fits it, so there is nothing to show and nothing that "passer".
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "DEMO-RAM-01"]})])],
+        ["Jeg kunne ikke sjekke dem mot hverandre.", Tur("Jeg kunne ikke sjekke dem mot hverandre.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hva mer trenger jeg?"}))
+
+    assert all(b["punkter"] for b in (e["blokk"] for e in h if e["type"] == "blokk") if b["type"] == "kompatibilitet")
+    verktoysvar = next(m for m in modell.kall[1]["meldinger"] if m.rolle == "tool").tekst
+    assert "ikke si at" in verktoysvar.lower()
+
+
+def test_tekstsok_uten_navnetreff_gir_ikke_produktkort(klient):
+    # "PSU 1000W" ranked an 850 W unit first; a card for it would look like the answer.
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sok_produkter", {"kategori": "Kjøler", "tekst": "Noctua"})])],
+        ["Du trenger en kjøler.", Tur("Du trenger en kjøler.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hva mangler?"}))
+    assert produktkort(h) == []
