@@ -1,6 +1,5 @@
 import re
 from typing import Any, Literal, Optional, Sequence
-from pydantic import BaseModel
 from multicom_agent.db.products import Product, get_all_products
 
 CheckStatus = Literal["PASS", "FAIL", "UNVERIFIED"]
@@ -20,20 +19,34 @@ def _norm_socket(text: str) -> str:
     return re.sub(r"\s+", "", text or "").upper()
 
 
-class CompatibilityResult(BaseModel):
-    compatible: bool
-    reason: str
-    cpu_name: Optional[str] = None
-    motherboard_name: Optional[str] = None
-    socket_type: Optional[str] = None
-    cpu_socket: Optional[str] = None
-    motherboard_socket: Optional[str] = None
-    total_price: Optional[int] = None
-    cpu_id: Optional[str] = None
-    motherboard_id: Optional[str] = None
-
 def _normalize_tokens(text: str) -> list[str]:
     return [t.lower() for t in re.split(r"[\s\-_,./+]+", text) if t]
+
+
+def _token_in_name(token: str, name_tokens: set[str]) -> bool:
+    """Whether one query word is in a product name.
+
+    Words of 3+ characters may be part of a name word ('14700' in '14700k', 'x3d' in '7800x3d').
+    Shorter words must be whole words: otherwise 'Ryzen 7' would also find the Ryzen 5 7600X
+    ('7' in '7600x') and 'Ti' would find every 'ELITE' board.
+    """
+    if token in name_tokens:
+        return True
+    return len(token) > 2 and any(token in word for word in name_tokens)
+
+_ID_LIKE = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+")
+
+
+def _product_by_number_in_text(text: str, products: list[Product]) -> Optional[Product]:
+    """The product whose number appears in the text as a whole word, if exactly one does.
+
+    The Dialog-agent often writes "Noctua NH-D15 ... (MC-7319484)" or "varenummer MC-7319484".
+    Two different numbers in one text are not guessed between.
+    """
+    by_id = {p.id.lower(): p for p in products}
+    found = {by_id[m.lower()].id: by_id[m.lower()] for m in _ID_LIKE.findall(text) if m.lower() in by_id}
+    return next(iter(found.values())) if len(found) == 1 else None
+
 
 def _find_product(query: str, category: Optional[str] = None) -> Optional[Product]:
     cleaned = query.strip()
@@ -44,10 +57,13 @@ def _find_product(query: str, category: Optional[str] = None) -> Optional[Produc
     if category:
         products = [p for p in products if p.kategori.lower() == category.lower()]
 
-    # 1. Exact ID match (case-insensitive)
+    # 1. Exact ID match (case-insensitive), or exactly one product number inside the text
     for p in products:
         if p.id.lower() == cleaned.lower():
             return p
+    by_number = _product_by_number_in_text(cleaned, products)
+    if by_number:
+        return by_number
 
     # 2. Name match: every query token appears in the name, shortest name first
     matches = _name_matches(cleaned, products)
@@ -63,7 +79,7 @@ def _name_matches(query: str, products: list[Product]) -> list[Product]:
     matches: list[Product] = []
     for p in products:
         name_tokens = set(_normalize_tokens(p.navn))
-        if all(t in name_tokens or any(t in nt for nt in name_tokens) for t in query_tokens):
+        if all(_token_in_name(t, name_tokens) for t in query_tokens):
             matches.append(p)
     if not matches:
         lower_query = query.lower()
@@ -76,10 +92,7 @@ def _without_unknown_words(query: str, products: list[Product]) -> str:
     known: set[str] = set()
     for p in products:
         known.update(_normalize_tokens(p.navn))
-    kept = [
-        t for t in _normalize_tokens(query)
-        if any(ch.isdigit() for ch in t) or t in known or any(t in k for k in known)
-    ]
+    kept = [t for t in _normalize_tokens(query) if any(ch.isdigit() for ch in t) or _token_in_name(t, known)]
     return " ".join(kept)
 
 
@@ -95,6 +108,9 @@ def _resolve_build_part(query: str) -> tuple[Optional[Product], list[Product]]:
     for p in products:
         if p.id.lower() == lower or p.navn.lower() == lower:
             return p, []
+    by_number = _product_by_number_in_text(cleaned, products)
+    if by_number:
+        return by_number, []
     matches = _name_matches(cleaned, products)
     if not matches:
         # Customers and the Dialog-agent add everyday words ("det ASUS TUF B650-kortet").
@@ -140,15 +156,22 @@ def find_products(
     socket: Optional[str] = None,
     in_stock_only: bool = False,
     query: Optional[str] = None,
-    limit: int = 8,
+    limit: Optional[int] = 8,
+    min_price: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    """Filter the product catalogue deterministically and return the cheapest hits first."""
+    """Filter the product catalogue deterministically. limit=None returns every hit.
+
+    With a budget (max_price) the most expensive hits come first, so the customer sees the
+    best parts the budget allows. Without one, the cheapest come first.
+    """
     products = get_all_products()
 
     if category:
         products = [p for p in products if p.kategori.lower() == category.lower()]
     if max_price:
         products = [p for p in products if p.pris <= max_price]
+    if min_price:
+        products = [p for p in products if p.pris >= min_price]
     if socket:
         products = [p for p in products if _norm_socket(p.socket_type) == _norm_socket(socket)]
     if in_stock_only:
@@ -156,70 +179,10 @@ def find_products(
         products = [p for p in products if p.spesifikasjoner.get("lagerstatus") == "På lager"]
     if query:
         tokens = _normalize_tokens(query)
-        products = [p for p in products if all(t in p.navn.lower() for t in tokens)]
+        products = [p for p in products if all(_token_in_name(t, set(_normalize_tokens(p.navn))) for t in tokens)]
 
-    products.sort(key=lambda p: p.pris)
+    products.sort(key=lambda p: p.pris, reverse=bool(max_price))
     return [p.model_dump() for p in products[:limit]]
-
-def _resolve_component(query: str, expected_category: str) -> tuple[Optional[Product], Optional[str]]:
-    prod = _find_product(query, category=expected_category) or _find_product(query)
-    if prod is None:
-        cat_label = "prosessor (CPU)" if expected_category == "CPU" else "hovedkort"
-        return None, f"Fant ikke {cat_label} med ID eller søketreff '{query}'. Ugyldig referanse."
-    if prod.kategori != expected_category:
-        return None, f"Produktet '{prod.navn}' ({prod.id}) er registrert som {prod.kategori}, ikke {expected_category}."
-    return prod, None
-
-def check_compatibility(cpu_id: str, motherboard_id: str) -> dict[str, Any]:
-    """Deterministically check socket compatibility between a CPU and a motherboard."""
-    cpu, error_cpu = _resolve_component(cpu_id, "CPU")
-    if error_cpu or cpu is None:
-        return CompatibilityResult(compatible=False, reason=error_cpu or "").model_dump()
-
-    motherboard, error_mb = _resolve_component(motherboard_id, "Hovedkort")
-    if error_mb or motherboard is None:
-        return CompatibilityResult(compatible=False, reason=error_mb or "").model_dump()
-
-    cpu_socket = cpu.socket_type.strip().upper()
-    mb_socket = motherboard.socket_type.strip().upper()
-
-    if not cpu_socket or not mb_socket:
-        return CompatibilityResult(
-            compatible=False,
-            cpu_name=cpu.navn,
-            motherboard_name=motherboard.navn,
-            cpu_socket=cpu_socket or None,
-            motherboard_socket=mb_socket or None,
-            reason="Mangler socket-informasjon på en eller begge komponenter for å kunne avgjøre kompatibilitet.",
-        ).model_dump()
-
-    if cpu_socket == mb_socket:
-        return CompatibilityResult(
-            compatible=True,
-            cpu_id=cpu.id,
-            motherboard_id=motherboard.id,
-            cpu_name=cpu.navn,
-            motherboard_name=motherboard.navn,
-            cpu_socket=cpu_socket,
-            motherboard_socket=mb_socket,
-            socket_type=cpu_socket,
-            total_price=cpu.pris + motherboard.pris,
-            reason=f"Kompatible! Både {cpu.navn} og {motherboard.navn} benytter socket {cpu_socket}.",
-        ).model_dump()
-    else:
-        return CompatibilityResult(
-            compatible=False,
-            cpu_id=cpu.id,
-            motherboard_id=motherboard.id,
-            cpu_name=cpu.navn,
-            motherboard_name=motherboard.navn,
-            cpu_socket=cpu_socket,
-            motherboard_socket=mb_socket,
-            socket_type=None,
-            total_price=None,
-            reason=f"Inkompatible: {cpu.navn} bruker socket {cpu_socket}, mens {motherboard.navn} har socket {mb_socket}. De fysiske soklene passer ikke sammen.",
-        ).model_dump()
-
 
 _FORM_FACTOR_RANK = {
     "MINI-ITX": 1,
@@ -334,7 +297,12 @@ def _check_ram_and_board(ram: Product, mb: Product) -> list[dict[str, str]]:
 
     ram_gb = _spec_number(ram, "ram_gb")
     max_ram = _spec_number(mb, "max_ram_gb")
-    if ram_gb is not None and max_ram is not None and ram_gb > max_ram:
+    if ram_gb is None or max_ram is None:
+        missing = _missing((ram, "ram_gb", ram_gb), (mb, "max_ram_gb", max_ram))
+        checks.append(_unverified_missing(pair, "Maks RAM-kapasitet", missing))
+    elif ram_gb <= max_ram:
+        checks.append(_check_item(pair, "Maks RAM-kapasitet", "PASS", f"{int(ram_gb)} GB er innenfor hovedkortets maks {int(max_ram)} GB."))
+    else:
         checks.append(_check_item(pair, "Maks RAM-kapasitet", "FAIL", f"RAM-settet er {int(ram_gb)} GB, men hovedkortet tillater maks {int(max_ram)} GB."))
 
     return checks
@@ -377,6 +345,20 @@ def _check_motherboard_and_case(mb: Product, case: Product) -> list[dict[str, st
     if mb_ff in case_ffs or _FORM_FACTOR_RANK.get(mb_ff, 99) <= case_max_rank:
         return [_check_item(pair, "Formfaktor (Hovedkort / Kabinett)", "PASS", f"Hovedkortets formfaktor ({mb_ff}) får plass i kabinettet ({', '.join(case_ffs)}).")]
     return [_check_item(pair, "Formfaktor (Hovedkort / Kabinett)", "FAIL", f"Hovedkortet er {mb_ff}, men kabinettet har bare plass til {', '.join(case_ffs)}.")]
+
+
+def _check_water_cooler_and_case(cooler: Product, case: Product) -> dict[str, str]:
+    """A water cooler's radiator mounts on a case fan slot, so the case's max cooler height does not apply.
+
+    The catalogue has no radiator support per case, so this is never PASS: the customer checks it.
+    """
+    return _check_item(
+        f"{cooler.navn} + {case.navn}",
+        "Radiatorplass (Kjøler / Kabinett)",
+        "UNVERIFIED",
+        "Vannkjøler: kabinettets maks kjølerhøyde gjelder ikke. Vi har ikke data om hvilke radiatorstørrelser "
+        "kabinettet støtter, så kunden må kontrollere radiatorplassen hos produsenten.",
+    )
 
 
 def _check_dimension_limit(
@@ -498,7 +480,10 @@ def check_build_compatibility(part_queries: Sequence[str] | str) -> dict[str, An
     if gpu and case:
         checks.extend(_check_dimension_limit(gpu, "length_mm", case, "case_max_gpu_mm", "GPU-lengde (GPU / Kabinett)"))
     if cooler and case:
-        checks.extend(_check_dimension_limit(cooler, "cooler_height_mm", case, "case_max_cooler_mm", "Kjølerhøyde (Kjøler / Kabinett)"))
+        if cooler.spesifikasjoner.get("cooler_type") == "vannkjøling":
+            checks.append(_check_water_cooler_and_case(cooler, case))
+        else:
+            checks.extend(_check_dimension_limit(cooler, "cooler_height_mm", case, "case_max_cooler_mm", "Kjølerhøyde (Kjøler / Kabinett)"))
     if psu and (gpu or cpu):
         checks.extend(_check_psu_against_parts(psu, gpu, cpu))
     if ssd and mb:

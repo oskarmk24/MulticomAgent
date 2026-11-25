@@ -78,3 +78,14 @@ def test_export_writes_json_and_drops_duplicates(tmp_path):
     assert written == 1 and [p["navn"] for p in data] == ["CPU A"]
     assert data[0]["spesifikasjoner"]["socket_type"] == "AM5"
     assert sorted(reason for _, reason in skipped) == ["duplicate id", "no agent category for type 'pc'"]
+
+
+def test_cooler_type_is_exported():
+    water, _ = to_product(raw("Vannkjøling", "be quiet! Pure Loop 2 240mm", {
+        "Vekt og dimensjoner": {"Høyde": "277 mm"}}), "d")
+    air, _ = to_product(raw("Prosessorkjøling", "Noctua NH-U12S AM5", {
+        "Vekt og dimensjoner": {"Høyde": "158 mm"}}), "d")
+    assert water["spesifikasjoner"]["cooler_type"] == "vannkjøling"
+    assert "cooler_height_mm" not in water["spesifikasjoner"]
+    assert air["spesifikasjoner"]["cooler_type"] == "luftkjøling"
+    assert air["spesifikasjoner"]["cooler_height_mm"] == 158

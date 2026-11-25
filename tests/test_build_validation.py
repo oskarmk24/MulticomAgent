@@ -9,7 +9,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from multicom_agent.agent.graph import create_agent_graph
 from multicom_agent.agent.specialist import specialist_search, specialist_validate_build
 from multicom_agent.db.products import clear_product_cache
-from multicom_agent.tools.compatibility import check_build_compatibility, find_products
+from multicom_agent.tools.compatibility import check_build_compatibility, find_products, get_product_info
 
 
 @pytest.fixture
@@ -211,6 +211,18 @@ def sample_catalog(tmp_path, monkeypatch):
             "url": "https://www.multicom.no/p7",
         },
         {
+            "id": "MC-COOLER-AIO",
+            "navn": "be quiet! Pure Loop 2 240mm",
+            "kategori": "Kjøler",
+            "pris": 1100,
+            "spesifikasjoner": {
+                "socket_type": "AM5, LGA 1700",
+                "cooler_type": "vannkjøling",
+                "lagerstatus": "På lager",
+            },
+            "url": "https://www.multicom.no/p7b",
+        },
+        {
             "id": "MC-SSD-1",
             "navn": "Samsung 990 PRO 1TB M.2",
             "kategori": "SSD",
@@ -376,3 +388,77 @@ def test_whole_model_number_beats_longer_names(sample_catalog):
 
     vague = check_build_compatibility(["i7-14700", "MSI Z790 LGA 1700"])
     assert "i7-14700" in vague["ambiguous"]
+
+
+# ---------- Max RAM capacity: OK, FEIL or IKKE VERIFISERT, like every other rule (ADR 0003) ----------
+
+def _max_ram_check(res):
+    return next(c for c in res["checks"] if c["rule"] == "Maks RAM-kapasitet")
+
+
+def test_max_ram_within_limit_is_ok(sample_catalog):
+    check = _max_ram_check(check_build_compatibility(["MC-RAM-DDR5", "MC-MB-1"]))
+    assert check["status"] == "PASS"
+    assert "32 GB" in check["message"] and "192 GB" in check["message"]
+
+
+def test_max_ram_unknown_is_unverified_not_silent(sample_catalog):
+    # The E-ATX board has no max_ram_gb in the data
+    res = check_build_compatibility(["MC-RAM-DDR5", "MC-MB-EATX"])
+    check = _max_ram_check(res)
+    assert check["status"] == "UNVERIFIED"
+    assert "max_ram_gb" in check["message"]
+    assert res["status"] == "UNVERIFIED"
+
+
+def test_max_ram_over_limit_fails(sample_catalog, monkeypatch):
+    from multicom_agent.db import products as db
+    catalog = db.get_all_products()
+    board = next(p for p in catalog if p.id == "MC-MB-1")
+    monkeypatch.setitem(board.spesifikasjoner, "max_ram_gb", 16)
+    check = _max_ram_check(check_build_compatibility(["MC-RAM-DDR5", "MC-MB-1"]))
+    assert check["status"] == "FAIL"
+    assert "32 GB" in check["message"] and "16 GB" in check["message"]
+
+
+def test_search_with_budget_shows_best_parts_within_budget(sample_catalog):
+    report = specialist_search(category="CPU", max_price=4400)
+    lines = report.splitlines()
+    assert "viser 2 av 2 treff (dyreste innenfor budsjettet først)" in lines[0]
+    assert "Intel Core i7-14700K |" in lines[1]          # 4300 kr before the 4100 kr KF
+    assert "Intel Core i7-14700KF |" in lines[2]
+
+
+def test_search_min_price(sample_catalog):
+    report = specialist_search(category="CPU", min_price=4400)
+    assert "AMD Ryzen 7 7800X3D" in report
+    assert "i7-14700K" not in report
+
+
+def test_water_cooler_is_not_checked_by_height_against_the_case(sample_catalog):
+    # An AIO's radiator mounts on a case fan slot; the case's max cooler height does not apply.
+    res = check_build_compatibility(["MC-COOLER-AIO", "MC-CASE-SMALL", "MC-CPU-1"])
+    rules = {c["rule"]: c for c in res["checks"]}
+    assert "Kjølerhøyde (Kjøler / Kabinett)" not in rules
+    radiator = rules["Radiatorplass (Kjøler / Kabinett)"]
+    assert radiator["status"] == "UNVERIFIED"
+    assert "radiator" in radiator["message"].lower()
+    assert rules["Kjølersokkel (CPU)"]["status"] == "PASS"
+    assert res["status"] == "UNVERIFIED"
+
+
+@pytest.mark.parametrize("cooler", [
+    "Noctua NH-U12S (MC-COOLER-1)",          # seen from gemma4 in the app: name, then the number in brackets
+    "Den med varenummer MC-COOLER-1",
+    "mc-cooler-1, takk",
+])
+def test_product_number_inside_text_is_recognised(sample_catalog, cooler):
+    res = check_build_compatibility([cooler, "MC-CPU-1"])
+    assert res["not_found"] == []
+    assert res["status"] == "COMPATIBLE"
+    assert get_product_info(cooler)["id"] == "MC-COOLER-1"
+
+
+def test_two_product_numbers_in_one_part_are_not_guessed(sample_catalog):
+    res = check_build_compatibility(["MC-COOLER-1 eller MC-COOLER-AIO", "MC-CPU-1"])
+    assert res["status"] != "COMPATIBLE"

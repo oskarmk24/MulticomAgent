@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./demo.css" />
+    <meta name="description" content="Lokal testside som viser kjøpsveilederen på en produktside, bygget etter multicom.no." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23ccee3f%27/%3E%3C/svg%3E" />
+    <title>Produkt – testside for Kjøpsveilederen</title>
+  </head>
+  <body>
+    <div class="demo-banner">Lokal testside for Kjøpsveilederen. Dette er ikke multicom.no. <span data-svarkilde></span></div>
+    <header class="topp" data-topp></header>
+    <main>
+      <nav class="brodsmuler" aria-label="Brødsmuler" data-brodsmuler></nav>
+      <div class="produkt">
+        <div>
+          <div class="produktbilde" role="img" data-bilde></div>
+          <div class="skuer"><span>Varenr.: <span data-varenr></span></span><span data-kilde></span></div>
+        </div>
+        <div>
+          <h1 class="produktnavn"><span class="produktnavn-tittel" data-navn></span> <span class="undertittel" data-undertittel></span></h1>
+          <ul class="punkter" data-punkter></ul>
+          <div class="pris-linje">
+            <div>
+              <div class="pris-liten">Inkl. Mva</div>
+              <p class="pris-stor" data-pris></p>
+            </div>
+            <button class="onskeliste" type="button" aria-pressed="false" data-onske>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-9-9.4C1.9 7 4.2 4 7.4 4c2 0 3.6 1.1 4.6 2.7C13 5.1 14.6 4 16.6 4c3.2 0 5.5 3 4.4 6.6C19.5 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+              <span class="skjult">Lagre ønskeliste</span>
+            </button>
+          </div>
+          <div class="kjop">
+            <input class="antall" type="number" value="1" min="1" max="999" aria-label="Antall" data-antall />
+            <div class="trinnpiler"><button type="button" aria-label="Øk antall" data-pluss>▲</button><button type="button" aria-label="Senk antall" data-minus disabled>▼</button></div>
+            <button class="kjopsknapp" data-kjop></button>
+          </div>
+
+          <!-- This one line is all Multicom adds to the product page. -->
+          <mc-veileder-knapp inngang="produkt"></mc-veileder-knapp>
+
+          <ul class="leveringslinjer">
+            <li class="lagerlinje" data-lager></li>
+            <li class="infolinje"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 6h14v10H2zM16 10h5l4 4v2h-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.2" fill="#1b273a" stroke="currentColor" stroke-width="1.8"/><circle cx="20" cy="18" r="2.2" fill="#1b273a" stroke="currentColor" stroke-width="1.8"/></svg>Frakt fra <b>89,-</b></li>
+            <li class="infolinje"><svg viewBox="0 0 22 16" aria-hidden="true"><rect width="22" height="16" rx="1.5" fill="#ba0c2f"/><path d="M6 0h4v16H6zM0 6h22v4H0z" fill="#fff"/><path d="M7 0h2v16H7zM0 7h22v2H0z" fill="#00205b"/></svg><b>100%</b>&nbsp;norsk nettbutikk</li>
+          </ul>
+        </div>
+      </div>
+
+      <section class="spesifikasjoner" aria-labelledby="spes-tittel">
+        <h2 id="spes-tittel" class="spes-tittel">Spesifikasjoner</h2>
+        <table class="spes-tabell">
+          <caption data-spes-gruppe></caption>
+          <tbody data-spes></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script type="module">
+      import { demokatalog, finnVare, kroner, handlevogn, ekteData, delNavn, ikonVogn, kategoriNavn, spesifikasjoner, bildePlassholder } from "./demo.js";
+      const forste = handlevogn.varer()[0] ?? demokatalog.find((x) => x.kategori === "CPU") ?? demokatalog[0];
+      const v = finnVare(new URLSearchParams(location.search).get("vare") ?? "") ?? forste;
+      const { tittel, beskrivelse } = delNavn(v.navn);
+      const fyll = (sel, t) => (document.querySelector(sel).textContent = t);
+      fyll("[data-navn]", tittel);
+      fyll("[data-undertittel]", beskrivelse);
+      fyll("[data-pris]", kroner(v.pris));
+      fyll("[data-varenr]", v.varenr);
+      fyll("[data-kilde]", ekteData ? "Data hentet fra multicom.no" : "Oppdiktet demoprodukt");
+      fyll("[data-lager]", v.lagerstatus ?? "Ukjent lagerstatus");
+      const bilde = document.querySelector("[data-bilde]");
+      bildePlassholder(bilde, v.kategori);
+      bilde.setAttribute("aria-label", `${v.navn} (bilde mangler i testdataene)`);
+
+      // Breadcrumbs: every level is a link, separated by dashes, like multicom.no.
+      const smuler = document.querySelector("[data-brodsmuler]");
+      for (const [i, navn] of ["Forsiden", "Datautstyr", "PC-komponenter", kategoriNavn(v.kategori)].entries()) {
+        const a = document.createElement("a"); a.href = i === 0 ? "/" : "#"; a.textContent = navn;
+        smuler.append(a, " – ");
+      }
+      const her = document.createElement("span"); her.textContent = tittel; her.setAttribute("aria-current", "page"); smuler.append(her);
+
+      const punkter = document.querySelector("[data-punkter]");
+      const li = (t) => { const el = document.createElement("li"); el.textContent = t; punkter.append(el); return el; };
+      if (v.spes.socket) li("Sokkel " + v.spes.socket);
+      if (v.spes.sockets) li("Støtter " + v.spes.sockets.join(", "));
+      if (v.spes.minnetype) li("Støtter " + v.spes.minnetype);
+      if (v.spes.watt) li("Opptil " + v.spes.watt + " W");
+      if (ekteData && v.url) { const a = document.createElement("a"); a.href = v.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Se produktet på multicom.no"; li("").append(a); }
+
+      // Specifications table from the scraped fields, with a real <caption> (multicom.no fakes one with a cell).
+      fyll("[data-spes-gruppe]", kategoriNavn(v.kategori));
+      const rader = spesifikasjoner(v.raa);
+      document.querySelector("[data-spes]").replaceChildren(...rader.map(([navn, verdi]) => {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th"); th.scope = "row"; th.textContent = navn;
+        const td = document.createElement("td"); td.textContent = verdi;
+        tr.append(th, td); return tr;
+      }));
+      if (!rader.length) document.querySelector(".spesifikasjoner").hidden = true;
+
+      const antall = document.querySelector("[data-antall]");
+      const minus = document.querySelector("[data-minus]");
+      const sett = (n) => { antall.value = String(Math.max(1, Math.min(999, n || 1))); minus.disabled = +antall.value <= 1; };
+      document.querySelector("[data-pluss]").addEventListener("click", () => sett(+antall.value + 1));
+      minus.addEventListener("click", () => sett(+antall.value - 1));
+      antall.addEventListener("change", () => sett(+antall.value));
+      const onske = document.querySelector("[data-onske]");
+      onske.addEventListener("click", () => onske.setAttribute("aria-pressed", String(onske.getAttribute("aria-pressed") !== "true")));
+      const kjop = document.querySelector("[data-kjop]");
+      kjop.innerHTML = ikonVogn + "<span>Legg i handlevogn</span>";
+      kjop.addEventListener("click", () => handlevogn.leggTil(v.varenr, Math.max(1, +antall.value || 1)));
+      document.title = tittel + " – testside";
+      // multicom.no product pages carry schema.org/Product JSON-LD. The widget reads it.
+      const ld = document.createElement("script");
+      ld.type = "application/ld+json";
+      ld.textContent = JSON.stringify({
+        "@context": "https://schema.org/", "@type": "Product", name: v.navn, sku: v.varenr,
+        offers: { "@type": "Offer", price: v.pris, priceCurrency: "NOK", availability: "https://schema.org/InStock" },
+      });
+      document.head.appendChild(ld);
+    </script>
+    <!-- On multicom.no this is: <script src="https://<vår-tjeneste>/kjopsveileder.js" defer></script> -->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

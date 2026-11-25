@@ -33,7 +33,10 @@ MAX_WAIT_SECONDS = 600
 MAX_CONSECUTIVE_FAILURES = 5          # products in a row that fail -> stop the run, try again later
 HEADERS = { "User-Agent": "UiA Student testing, godkjent for skoleprosjekt" }
 
-FIELDNAMES = ["url", "name", "price", "currency", "availability", "brand", "sku", "category", "specs"]
+# mpn (manufacturer part number) and ean identify the exact product, so sizes Multicom does not
+# show can be filled in later from the manufacturer without fetching the page again.
+FIELDNAMES = ["url", "name", "price", "currency", "availability", "brand", "sku", "mpn", "ean",
+              "category", "breadcrumb", "description", "specs"]
 
 
 _robots = None
@@ -257,6 +260,17 @@ def parse_specs(soup):
     return specs
 
 
+def parse_breadcrumb(soup):
+    """The page's navigation trail without "Forsiden" and the product itself.
+
+    E.g. "PC-komponenter > Kabinett & strømforsyning > Mid tower": the last part is a finer
+    sub-category (case size class, air or water cooler) than the category we scraped it from.
+    """
+    links = soup.select(".b-pathstring a.b-pathstring__item")
+    names = [a.get_text(" ", strip=True) for a in links]
+    return " > ".join(n for n in names if n and n != "Forsiden")
+
+
 def parse_product_html(html, url=""):
     """Turn the HTML of one product page into a dict. No network, so this is what the unit tests call."""
     soup = BeautifulSoup(html, "html.parser")
@@ -293,7 +307,11 @@ def parse_product_html(html, url=""):
         "availability": str(offers.get("availability", "")).rsplit("/", 1)[-1],  # "https://schema.org/InStock" -> "InStock"
         "brand": brand,
         "sku": str(product.get("sku", "")),
+        "mpn": str(product.get("mpn") or ""),
+        "ean": str(product.get("gtin13") or product.get("gtin") or ""),
         "category": category,
+        "breadcrumb": parse_breadcrumb(soup),
+        "description": product.get("description") or "",
         # Stored as JSON text so one CSV column holds the whole table. json.loads() gives the dict back.
         "specs": json.dumps(parse_specs(soup), ensure_ascii=False),
     }
@@ -310,6 +328,26 @@ def already_done():
         return set()                  # HashSet<string>
     with open(OUTPUT_FILE, newline="", encoding=CSV_ENCODING) as f:
         return {row["url"] for row in csv.DictReader(f, delimiter=CSV_DELIMITER)}   # a "set comprehension", like LINQ .Select().ToHashSet()
+
+
+def upgrade_csv_columns():
+    """Give a CSV from before new columns were added the current header. No network.
+
+    Rows already saved keep their values; the new columns stay empty for them, since a product
+    is never fetched twice.
+    """
+    if not os.path.exists(OUTPUT_FILE):
+        return
+    with open(OUTPUT_FILE, newline="", encoding=CSV_ENCODING) as f:
+        reader = csv.DictReader(f, delimiter=CSV_DELIMITER)
+        if reader.fieldnames == FIELDNAMES:
+            return
+        rows = list(reader)
+    with open(OUTPUT_FILE, "w", newline="", encoding=CSV_ENCODING) as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDNAMES, delimiter=CSV_DELIMITER, restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Added the new columns to {OUTPUT_FILE} ({len(rows)} saved products kept)")
 
 
 def parse_args(argv=None):
@@ -348,6 +386,7 @@ def main(argv=None):
     todo = todo[:limit]
     print(f"Scraping {len(todo)} products this run ({len(done)} + {len(todo)} of max {MAX_PRODUCTS_TOTAL})")
 
+    upgrade_csv_columns()
     file_exists = os.path.exists(OUTPUT_FILE)
     with open(OUTPUT_FILE, "a", newline="", encoding=CSV_ENCODING) as f:   # "a" = append
         writer = csv.DictWriter(f, fieldnames=FIELDNAMES, delimiter=CSV_DELIMITER)

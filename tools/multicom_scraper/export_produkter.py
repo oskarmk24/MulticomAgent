@@ -90,6 +90,8 @@ def to_product(raw, scraped_on):
     for field in SPEC_FIELDS:
         if compact[field]:
             specs[field] = as_number(compact[field])
+    if compact["cooler_kind"]:
+        specs["cooler_type"] = "vannkjøling" if compact["cooler_kind"] == "water" else "luftkjøling"
     specs["lagerstatus"] = "På lager" if compact["availability"] == "InStock" else "Ikke på lager"
     specs["har_spesifikasjoner"] = compact["has_specs"] == "yes"
     # Fields the compatibility checks need but Multicom did not have. The agent must not guess these.

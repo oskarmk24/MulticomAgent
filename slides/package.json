@@ -1,0 +1,16 @@
+{
+  "name": "multicom-kjopsveileder-slides",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "slidev --port 3030",
+    "build": "slidev build",
+    "export": "slidev export",
+    "presentasjon": "slidev presentasjon.md --port 3030",
+    "export:presentasjon": "slidev export presentasjon.md"
+  },
+  "devDependencies": {
+    "@slidev/cli": "^53.1.0",
+    "@slidev/theme-default": "^0.25.0"
+  }
+}

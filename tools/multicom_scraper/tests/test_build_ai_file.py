@@ -175,6 +175,31 @@ def test_case_and_cooler_sizes_when_specs_exist():
     assert (cooler["cooler_height_mm"], cooler["missing"]) == ("168", "")
 
 
+def test_nuc_kit_in_case_category_is_a_pc():
+    # Real row from the first run: Multicom lists NUC kits under "Kabinett & strømforsyning".
+    nuc = extract_compat(row("Kabinett & strømforsyning",
+                             "Intel - Next Unit of Computing Kit 9 Extreme Compute Element - NUC9i9QNB", {
+        "Prosessor": {"Prosessorprodusent": "Intel", "Prosessormodell": "i9-9980HK"},
+        "Minne": {"Internminnetype": "DDR4-SDRAM", "Minnespor": "2x SO-DIMM"},
+    }))
+    assert nuc["type"] == "pc"
+    assert nuc["missing"] == ""
+
+
+@pytest.mark.parametrize("name", [
+    "Intel NUC 13 Pro Kit NUC13ANHi5",
+    "ASUS ExpertCenter PN64 barebone",
+    "Some mini PC kit",
+])
+def test_computer_without_specs_in_case_category_is_a_pc(name):
+    assert extract_compat(row("Kabinett & strømforsyning", name, {}))["type"] == "pc"
+
+
+def test_mini_itx_case_stays_a_case():
+    case = extract_compat(row("Kabinett & strømforsyning", "Fractal Design Terra - Mini-ITX", {}))
+    assert case["type"] == "case"
+
+
 def test_sata_ssd_does_not_need_m2_size():
     ssd = extract_compat(row("Intern SSD", 'Samsung 870 EVO 1TB 2.5" SATA', {
         "Egenskaper": {"SSD-formfaktor": "2.5\"", "Videoopptaksgrensesnitt": "Serial ATA III"},
@@ -202,3 +227,43 @@ def test_real_gigabyte_page_compat():
     assert out["memory_type"] == "DDR5"
     assert out["form_factor"] == "ATX"
     assert out["m2_slots"] == "4"
+
+
+# ---------- coolers: socket list and water vs air (second real run, 50 products) ----------
+
+def test_cooler_sockets_from_name_are_added_to_an_outdated_spec_list():
+    # Multicom's spec table for the NH-D15 lists only old sockets; the name has the current ones.
+    out = extract_compat(row("Prosessorkjøling",
+        "Noctua - NH-D15 CPU cooler 2x140mm Intel LGA1700, LGA1200, LGA1151 & AMD AM5, AM4", {
+        "Ytelse": {"Støttede prosessorkontakter": "Socket AM2, Socket AM3, LGA 1151 (kontakt H4), LGA 2011-v3 (Socket R)"},
+        "Vekt og dimensjoner": {"Høyde": "165 mm"},
+    }))
+    sockets = out["socket"].split(", ")
+    assert {"AM5", "AM4", "LGA1700", "LGA1200", "LGA1151", "AM2", "AM3", "LGA2011"} == set(sockets)
+    assert sockets.count("LGA1151") == 1
+    assert (out["cooler_kind"], out["cooler_height_mm"]) == ("air", "165")
+
+
+def test_water_cooler_height_is_not_read_as_cooler_height():
+    # "Høyde 277 mm" on an AIO is the radiator length, not the height above the CPU.
+    out = extract_compat(row("Vannkjøling", "be quiet! - Silent Loop 3 - 240mm 2x120mm vannkjøling", {
+        "Ytelse": {"Støttede prosessorkontakter": "LGA 1700, AM4, Sokkel AM5"},
+        "Vekt og dimensjoner": {"Høyde": "277 mm", "Radiatordybde": "27,7 cm"},
+    }))
+    assert out["type"] == "cooler"
+    assert out["cooler_kind"] == "water"
+    assert out["cooler_height_mm"] == ""
+    assert out["missing"] == ""                # height is not needed for a water cooler
+
+
+@pytest.mark.parametrize("category, name, specs", [
+    ("Prosessorkjøling", "Arctic - Liquid Freezer III Pro 360 uten RGB (Black) 3x 120mm", {}),
+    ("Prosessorkjøling", "ASUS - ROG RYUO IV SLC 360 ARGB WHT", {"Design": {"Radiatormateriale": "Aluminium"}}),
+    ("Prosessorkjøling", "Some AIO 240", {}),
+])
+def test_water_cooler_found_by_name_or_radiator_spec(category, name, specs):
+    assert extract_compat(row(category, name, specs))["cooler_kind"] == "water"
+
+
+def test_cooler_kind_only_for_coolers():
+    assert extract_compat(row("Prosessor", "AMD Ryzen 7 9700X", {}))["cooler_kind"] == ""

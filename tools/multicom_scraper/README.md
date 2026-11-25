@@ -69,10 +69,23 @@ cd tools/multicom_scraper
    PRODUKTDATA_PATH=data_test.json streamlit run app.py
    ```
 
+## What the CSV keeps per product
+
+`url, name, price, currency, availability, brand, sku` (Multicom's number), `mpn` (manufacturer
+part number), `ean`, `category` (the category it was scraped from), `breadcrumb` (the page's trail,
+e.g. `PC-komponenter > Kabinett & strømforsyning > Mid tower`), `description` (Multicom's short
+summary) and `specs` (the full spec table as JSON).
+
+Many cases, GPUs and coolers have no spec table, and their sizes are not anywhere else on the
+page either. `mpn` and `ean` identify the exact product, so those sizes can be filled in later
+from the manufacturer without fetching Multicom's pages again. Products scraped before these
+columns existed (the first 60) have them empty; a run adds the columns to an older CSV by itself.
+
 ## What the export contains
 
 Each product gets `id, navn, kategori, pris, spesifikasjoner, url`. Categories:
-`CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD, HDD` (complete PCs are skipped).
+`CPU, Hovedkort, RAM, GPU, PSU, Kabinett, Kjøler, SSD, HDD` (complete PCs are skipped,
+including NUC kits, barebones and mini PCs that Multicom lists under "Kabinett & strømforsyning").
 
 In `spesifikasjoner`:
 
@@ -84,7 +97,8 @@ In `spesifikasjoner`:
 | `form_factor` | `ATX` | board ↔ case |
 | `m2_slots`, `m2_size` | `4`, `2280` | SSD ↔ board |
 | `length_mm`, `case_max_gpu_mm` | `319.8`, `400` | GPU ↔ case |
-| `cooler_height_mm`, `case_max_cooler_mm` | `168`, `165` | cooler ↔ case |
+| `cooler_height_mm`, `case_max_cooler_mm` | `168`, `165` | air cooler ↔ case |
+| `cooler_type` | `luftkjøling` / `vannkjøling` | water coolers get no height check (an AIO's "Høyde" is its radiator) |
 | `cpu_power_w`, `min_psu_w`, `watt` | `125`, `750`, `750` | power budget |
 | `lagerstatus` | `På lager` | |
 | `mangler` | `["case_max_gpu_mm"]` | **fields we could not find** |

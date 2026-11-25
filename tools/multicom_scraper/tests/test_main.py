@@ -174,3 +174,26 @@ def test_complete_pcs_come_last_in_a_limited_run():
     # The agent skips complete PCs, so the default 10 should all be parts the agent can use
     assert list(scraper.CATEGORIES)[-1] == "Stasjonær PC"
     assert "Stasjonær PC" not in list(scraper.CATEGORIES)[:scraper.DEFAULT_LIMIT]
+
+
+OLD_FIELDNAMES = ["url", "name", "price", "currency", "availability", "brand", "sku", "category", "specs"]
+
+
+def test_csv_from_before_the_new_columns_is_upgraded_in_place(fake_run):
+    out, _ = fake_run
+    with open(out, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=OLD_FIELDNAMES, delimiter=";")
+        w.writeheader()
+        w.writerow({"url": "https://www.multicom.no/old/cat-p/c/p9", "name": "Old æøå", "price": "1",
+                    "currency": "NOK", "availability": "InStock", "brand": "", "sku": "9",
+                    "category": "A", "specs": "{}"})
+
+    scraper.main(["--limit", "1"])
+
+    rows = read_rows(out)
+    assert [r["name"] for r in rows] == ["Old æøå", "Produkt 1 æøå"]
+    assert list(rows[0]) == scraper.FIELDNAMES             # new header
+    assert rows[0]["sku"] == "9" and rows[0]["mpn"] == ""  # old row kept, new fields empty
+    raw = out.read_bytes()
+    assert raw.count(b"\xef\xbb\xbf") == 1
+    assert raw.count(b"url;name;price") == 1

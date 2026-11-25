@@ -8,4 +8,4 @@ Det samme gjelder identifisering av produkter: et navn som passer med flere prod
 
 - Dialog-agenten må kunne formidle tre utfall. Ved IKKE VERIFISERT skal den si ærlig hvilket mål som mangler, og be kunden dobbeltsjekke hos produsenten.
 - Strømforsyningsregelen uten GPU bruker et fast tillegg for resten av maskinen (`SYSTEM_BASE_POWER_W`). Dette er et bevisst, synlig anslag, ikke et beregnet effektbudsjett.
-- Det opprinnelige `check_compatibility` (CPU mot Hovedkort, TRUE/FALSE) beholdes uendret for Test A og B.
+- Det opprinnelige `check_compatibility` (CPU mot Hovedkort, TRUE/FALSE) ble først beholdt for Test A og B, men er fjernet. Agenten bruker bare byggvalideringen, som kjører samme sokkelregel, så det fantes to veier til samme svar.
