@@ -49,3 +49,6 @@ data_test.json
 
 # Scraper output (tools/multicom_scraper). Raw data, regenerate with the scraper.
 tools/multicom_scraper/*.csv
+MAIN IS-219 Oppgave Multicom.pdf
+rapport/kapittel-5-implementasjon.md
+.claude/launch.json
