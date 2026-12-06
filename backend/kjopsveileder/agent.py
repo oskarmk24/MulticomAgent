@@ -15,7 +15,7 @@ import re
 from typing import AsyncIterator, Callable, Optional
 
 from .katalog import Produkt, Produktkilde, navneord
-from .for_kassen import huskeliste, huskeliste_trinn, til_modellen as huskeliste_til_modellen
+from .for_kassen import huskeliste, huskeliste_trinn, kjoler_medfolger
 from .kompatibilitet import Resultat, kjoler_og_kabinett, kortnavn, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
@@ -203,18 +203,46 @@ def _sjekkens_trinn(res: Resultat) -> list[str]:
     return trinn or ["Sjekker at delene passer sammen"]
 
 
-def _mangler_i_handlevogna(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
-    """The button "Mangler jeg noe før kassen?", answered by the checklist alone, unfolded."""
-    if not k.handlevogn:
+# "Mangler jeg noe?" depends on whether the customer builds a new PC or upgrades one: a new
+# motherboard and CPU for an old PC need no case, power supply or Windows. The code cannot tell,
+# so it asks, unless the customer already said so in the conversation.
+KNAPP_NY_PC = "Jeg bygger en ny PC"
+KNAPP_OPPGRADERING = "Jeg oppgraderer PC-en min"
+NY_PC = re.compile(r"\bny\s+(?:pc|maskin|datamaskin)\b|\bnytt\s+(?:bygg|oppsett)\b|\bbygger\b|\bfra\s+bunnen\b|\bhel\s+pc\b", re.I)
+OPPGRADERING = re.compile(r"\boppgrader\w*|\bbytt\w*\b|\b(?:min|mi|den)\s+gamle\b|\beksisterende\b|\bhar\s+(?:en|allerede)\s+(?:pc|maskin)\b", re.I)
+
+
+def _ny_pc(f: ChatForesporsel) -> Optional[bool]:
+    """Whether the customer builds a new PC (True) or upgrades one (False), from what they said; the
+    latest says most. None when they have not said."""
+    for tekst in [f.melding or ""] + [t.tekst for t in reversed(f.historikk) if t.rolle == "kunde"]:
+        if tekst.strip() == KNAPP_NY_PC or (NY_PC.search(tekst) and not OPPGRADERING.search(tekst)):
+            return True
+        if tekst.strip() == KNAPP_OPPGRADERING or OPPGRADERING.search(tekst):
+            return False
+    return None
+
+
+def _ny_eller_oppgradering() -> list[Hendelse]:
+    return [
+        BlokkHendelse(blokk=TekstBlokk(tekst="Bygger du en ny PC, eller oppgraderer du en du har? Da vet jeg hva du trenger.")),
+        BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_NY_PC, KNAPP_OPPGRADERING])),
+    ]
+
+
+def _mangler_i_handlevogna(f: ChatForesporsel, katalog: Produktkilde) -> list[Hendelse]:
+    """The button "Mangler jeg noe før kassen?" and its follow-ups, answered by the checklist alone, unfolded."""
+    if not f.kontekst.handlevogn:
         return [BlokkHendelse(blokk=TOM_HANDLEVOGN)]
-    produkter, _ = _handlevogna(k, katalog)
-    if hendelser := _for_kassen(produkter, katalog, Vist(), apen=True):
+    produkter, _ = _handlevogna(f.kontekst, katalog)
+    if not ({"CPU", "Hovedkort"} & {p.kategori for p in produkter}):
+        return [BlokkHendelse(blokk=TekstBlokk(tekst="Handlevogna har verken prosessor eller hovedkort, så det er ikke et PC-bygg jeg kan se over."))]
+    ny_pc = _ny_pc(f)
+    if ny_pc is None:
+        return _ny_eller_oppgradering()
+    if hendelser := _for_kassen(produkter, katalog, Vist(), apen=True, ny_pc=ny_pc):
         return hendelser
-    kategorier = {p.kategori for p in produkter}
-    if not ({"CPU", "Hovedkort"} & kategorier):
-        tekst = "Handlevogna har verken prosessor eller hovedkort, så det er ikke et PC-bygg jeg kan se over."
-    else:
-        tekst = "Jeg finner ingen deler som mangler i handlevogna."
+    tekst = "Jeg finner ingen deler som mangler i handlevogna." if ny_pc else "Jeg finner ingenting du må sjekke for oppgraderingen."
     return [BlokkHendelse(blokk=TekstBlokk(tekst=tekst))]
 
 
@@ -227,20 +255,20 @@ FORSLAG_FOR_MANGLER = {
 }
 
 
-def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", apen: bool = False) -> list[Hendelse]:
+def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", apen: bool = False, ny_pc: bool = True) -> list[Hendelse]:
     """The checklist before checkout (FK6), with coolers that fit when the CPU comes without one,
     and follow-up questions for the other missing parts, all in one block the widget folds to a
     line unless `apen`. Empty when the parts are not a PC build."""
     if vist.huskeliste_vist:
         return []
-    punkter = huskeliste(produkter)
+    punkter = huskeliste(produkter, ny_pc)
     if not punkter:
         return []
     vist.huskeliste_vist = True
     kort: list[ProduktkortBlokk] = []
     cpu = next((p for p in produkter if p.kategori == "CPU"), None)
     kabinett = next((p for p in produkter if p.kategori == "Kabinett"), None)
-    if cpu and any(pk.kategori == "Kjøler" and pk.alvor == "mangler" for pk in punkter) and cpu.tekst("socket_type"):
+    if cpu and any(pk.kategori == "Kjøler" and kjoler_medfolger(cpu) is False for pk in punkter) and cpu.tekst("socket_type"):
         sokkel = cpu.tekst("socket_type")
         # Coolers the rules can confirm come first: those that fit the case by height, then air
         # coolers, whose fit needs less data than a radiator's, then the cheapest.
@@ -255,9 +283,9 @@ def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", a
         )[:2]
         vist.kort.update(k.id for k in kjolere)
         kort = [ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Kjøler som støtter {sokkel}") for k in kjolere]
-    sporsmal = [FORSLAG_FOR_MANGLER[pk.kategori] for pk in punkter if pk.alvor == "mangler" and pk.kategori in FORSLAG_FOR_MANGLER]
+    sporsmal = [FORSLAG_FOR_MANGLER[pk.kategori] for pk in punkter if pk.kategori in FORSLAG_FOR_MANGLER]
     blokk = HuskelisteBlokk(tittel="Før kassen", punkter=punkter, kort=kort, sporsmal=sporsmal[:3], apen=apen)
-    return [*(TrinnHendelse(tekst=t) for t in huskeliste_trinn(produkter)), BlokkHendelse(blokk=blokk)]
+    return [*(TrinnHendelse(tekst=t) for t in huskeliste_trinn(produkter, ny_pc)), BlokkHendelse(blokk=blokk)]
 
 
 @dataclass
@@ -831,13 +859,18 @@ async def svar(
         yield FerdigHendelse()
         return
 
-    knapp = {
-        KNAPP_SJEKK_HANDLEVOGN: _sjekk_handlevogn,
+    knapp: Optional[Callable[[ChatForesporsel, Produktkilde], list[Hendelse]]] = {
+        KNAPP_SJEKK_HANDLEVOGN: lambda f, katalog: _sjekk_handlevogn(f.kontekst, katalog),
         KNAPP_FOR_KASSEN: _mangler_i_handlevogna,
+        KNAPP_NY_PC: _mangler_i_handlevogna,
+        KNAPP_OPPGRADERING: _mangler_i_handlevogna,
         KNAPP_KUNDESERVICE: lambda *_: [BlokkHendelse(blokk=KUNDESERVICE)],
     }.get(f.melding.strip())
-    if ONSKER_MENNESKE.search(f.melding) or (knapp and f.kontekst.inngang == "handlevogn"):
-        hendelser = knapp(f.kontekst, katalog) if knapp else [BlokkHendelse(blokk=KUNDESERVICE)]
+    # Typed, "mangler jeg noe?" about the cart is the same question as the button.
+    if knapp is None and f.kontekst.handlevogn and SPOR_OM_MANGLER.search(f.melding) and not SPOR_OM_PASSFORM.search(f.melding):
+        knapp = _mangler_i_handlevogna
+    if ONSKER_MENNESKE.search(f.melding) or (knapp and f.kontekst.inngang == "handlevogn") or knapp is _mangler_i_handlevogna:
+        hendelser = knapp(f, katalog) if knapp else [BlokkHendelse(blokk=KUNDESERVICE)]
         async for h in _i_tempo(hendelser):
             yield h
         yield FerdigHendelse()
@@ -879,18 +912,13 @@ async def svar(
                 "før du sier noe om at de passer:\n" + resultat
             )
 
-    # The cart is a PC build and the question is about it, or asks what is missing: show the
-    # checklist before checkout, and tell the model so it does not call the build complete.
-    handlevogn = [p for v in f.kontekst.handlevogn if (p := katalog.hent(v.varenr, v.navn))]
-    om_handlevogna = sporsmal is not None and sporsmal.hele_bygget and SPOR_OM_PASSFORM.search(f.melding)
-    if handlevogn and (om_handlevogna or SPOR_OM_MANGLER.search(f.melding)):
-        for h in _for_kassen(handlevogn, katalog, vist, apen=bool(SPOR_OM_MANGLER.search(f.melding))):
-            noe_vist = True
-            yield h
-        if vist.huskeliste_vist:
-            kontekst_tekst += huskeliste_til_modellen(huskeliste(handlevogn))
-        elif SPOR_OM_MANGLER.search(f.melding) and {"CPU", "Hovedkort"} <= {p.kategori for p in handlevogn}:
-            kontekst_tekst += "\n\nSjekklisten før kassen fant ingen deler som mangler i handlevogna."
+    # What the cart lacks is answered by the checklist (above, as a button or "mangler jeg noe?"),
+    # which first asks whether the PC is new. The model is told not to decide it either.
+    if f.kontekst.handlevogn:
+        kontekst_tekst += (
+            "\n\nSi ikke hvilke deler kunden mangler: det avhenger av om kunden bygger en ny PC eller oppgraderer. "
+            f"Vil kunden vite det, be dem trykke «{KNAPP_FOR_KASSEN}»."
+        )
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 

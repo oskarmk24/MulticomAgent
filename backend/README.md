@@ -125,14 +125,18 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 
 ## Sjekkliste før kassen
 
-Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva et PC-bygg i handlevogna mangler for å virke. Den vises når kunden trykker på «Mangler jeg noe før kassen?», spør om handlevogna, eller skriver «mangler jeg noe?». Etter sjekken av handlevogna tilbys den som en knapp, ikke vist med en gang.
+Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva delene i handlevogna trenger i tillegg. Den vises når kunden trykker på «Mangler jeg noe før kassen?» eller skriver «mangler jeg noe?». Etter sjekken av handlevogna tilbys den som en knapp, ikke vist med en gang.
 
-| Punkt | Når |
-|---|---|
-| Kjøler | Prosessoren selges uten kjøler («boks uten kjøler»), og handlevogna har ingen. Kjølere som passer sokkelen og kabinettet foreslås |
-| Skjermkort | Prosessoren har ikke innebygd grafikk («uten integrert grafikkprosessor», Intel F/KF), og handlevogna har ikke skjermkort |
-| Minne, lagring, strømforsyning, kabinett | Handlevogna har både prosessor og hovedkort, men ikke delen |
-| Windows-lisens | Handlevogna har prosessor, hovedkort og kabinett, altså en ny PC |
+Hva som mangler, avhenger av om kunden bygger en ny PC eller oppgraderer en de har: en ny prosessor og et nytt hovedkort til en gammel PC trenger ikke kabinett, strømforsyning eller Windows. Koden kan ikke vite det, så den spør først («Jeg bygger en ny PC» / «Jeg oppgraderer PC-en min»), med mindre kunden allerede har sagt det i samtalen.
+
+| Punkt | Ny PC | Oppgradering |
+|---|---|---|
+| Kjøler | Mangler, når prosessoren selges uten kjøler («boks uten kjøler»). Kjølere som passer sokkelen og kabinettet foreslås | Sjekk selv: kjøleren du har, må støtte sokkelen |
+| Skjermkort | Mangler, når prosessoren ikke har innebygd grafikk («uten integrert grafikkprosessor», Intel F/KF) | Sjekk selv: har du ikke skjermkort fra før, gir den ikke bilde |
+| Minne, lagring, strømforsyning, kabinett | Mangler, når handlevogna har prosessor og hovedkort, men ikke delen | Bare minne og kabinett, når hovedkortet er nytt: sjekk at de du har, passer det |
+| Windows-lisens | Mangler alltid: en ny PC trenger et operativsystem | – |
+
+Ved oppgradering er alt «Sjekk selv», aldri «Mangler»: koden vet ikke hva som står i PC-en fra før. Modellen får beskjed om ikke å si hvilke deler kunden mangler, men å vise til knappen.
 
 Som i kompatibilitetsreglene gjettes det aldri. De skrapte dataene har ikke egne felt for kjøler i esken eller innebygd grafikk, men produktnavnene til Multicom sier det. Sier navnet ingenting, blir punktet «Sjekk selv», ikke «Mangler». Feltene `kjoler_inkludert` og `integrert_grafikk` fra en produktfeed går foran navnet. Huskelisten er en egen blokk og teller ikke mot en påstand om at delene passer: en del som mangler er ikke en del som ikke passer.
 

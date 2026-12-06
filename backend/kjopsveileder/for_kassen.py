@@ -69,20 +69,30 @@ def innebygd_grafikk(cpu: Produkt) -> Optional[bool]:
     return None
 
 
-def huskeliste(produkter: list[Produkt]) -> list[Huskepunkt]:
-    """What a PC build still needs. Empty when the parts are not a PC build (no CPU and no motherboard)."""
+def huskeliste(produkter: list[Produkt], ny_pc: bool = True) -> list[Huskepunkt]:
+    """What the parts in the cart still need. Empty when they are not a PC build (no CPU, no motherboard).
+
+    ny_pc: the customer is building a new PC, so everything a PC needs and the cart lacks is missing.
+    False when they are upgrading one they have: the code cannot know what is in it, so nothing is
+    "mangler", only what the new parts ask of the old ones, as points to check ("usikker").
+    """
     kategorier = {p.kategori for p in produkter}
     cpu = next((p for p in produkter if p.kategori == "CPU"), None)
-    if not cpu and "Hovedkort" not in kategorier:
+    hk = next((p for p in produkter if p.kategori == "Hovedkort"), None)
+    if not cpu and not hk:
         return []
     punkter: list[Huskepunkt] = []
 
     if cpu and "Kjøler" not in kategorier:
         navn = kortnavn(cpu.navn)
         kjoler = kjoler_medfolger(cpu)
-        if kjoler is False:
+        if kjoler is False and ny_pc:
             punkter.append(Huskepunkt(alvor="mangler", kategori="Kjøler", tittel="Kjøler",
                                       forklaring=f"{navn} selges uten kjøler. Uten kjøler blir prosessoren for varm."))
+        elif kjoler is False:
+            sokkel = f"sokkel {cpu.tekst('socket_type')}" if cpu.tekst("socket_type") else "den nye prosessoren"
+            punkter.append(Huskepunkt(alvor="usikker", kategori="Kjøler", tittel="Kjøler",
+                                      forklaring=f"{navn} selges uten kjøler. Kjøleren du har fra før, må støtte {sokkel}."))
         elif kjoler is None:
             punkter.append(Huskepunkt(alvor="usikker", kategori="Kjøler", tittel="Kjøler",
                                       forklaring=f"Produktdataene sier ikke om det følger kjøler med {navn}. Sjekk produktsiden."))
@@ -90,50 +100,54 @@ def huskeliste(produkter: list[Produkt]) -> list[Huskepunkt]:
     if cpu and "GPU" not in kategorier:
         navn = kortnavn(cpu.navn)
         grafikk = innebygd_grafikk(cpu)
-        if grafikk is False:
+        if grafikk is False and ny_pc:
             punkter.append(Huskepunkt(alvor="mangler", kategori="GPU", tittel="Skjermkort",
                                       forklaring=f"{navn} har ikke innebygd grafikk, så PC-en gir ikke bilde uten et skjermkort."))
-        elif grafikk is None:
+        elif grafikk is False:
             punkter.append(Huskepunkt(alvor="usikker", kategori="GPU", tittel="Skjermkort",
-                                      forklaring=f"Produktdataene sier ikke om {navn} har innebygd grafikk. "
-                                                 "Uten skjermkort trenger den det for å gi bilde."))
+                                      forklaring=f"{navn} har ikke innebygd grafikk. Har du ikke skjermkort i PC-en fra før, gir den ikke bilde."))
+        elif grafikk is None:
+            uten = "Uten skjermkort trenger den det for å gi bilde." if ny_pc else "Har du ikke skjermkort fra før, trenger den det for å gi bilde."
+            punkter.append(Huskepunkt(alvor="usikker", kategori="GPU", tittel="Skjermkort",
+                                      forklaring=f"Produktdataene sier ikke om {navn} har innebygd grafikk. {uten}"))
 
-    if cpu and "Hovedkort" in kategorier:
+    if ny_pc and cpu and hk:
         for trengs, tittel, hvorfor in _GRUNNDELER:
             if not kategorier & set(trengs):
                 punkter.append(Huskepunkt(alvor="mangler", kategori=trengs[0], tittel=tittel,
                                           forklaring=f"{hvorfor} Har du det ikke fra før, må det med."))
-        # A new case means a new PC, which needs an operating system. The catalogue has no licences
-        # to look for, so this reminds whenever the build is whole (FK6).
-        if "Kabinett" in kategorier:
-            punkter.append(Huskepunkt(alvor="mangler", kategori=None, tittel="Windows-lisens",
-                                      forklaring="En ny PC trenger et operativsystem. Har du ikke en Windows-lisens fra før, "
-                                                 "trenger du en, for eksempel Windows 11 Home."))
+        # A new PC needs an operating system. The catalogue has no licences to look for, so this
+        # always reminds (FK6).
+        punkter.append(Huskepunkt(alvor="mangler", kategori=None, tittel="Windows-lisens",
+                                  forklaring="En ny PC trenger et operativsystem. Har du ikke en Windows-lisens fra før, "
+                                             "trenger du en, for eksempel Windows 11 Home."))
+
+    if not ny_pc and hk:
+        # A new motherboard in an old PC: the memory and the case it goes into must suit it.
+        if "RAM" not in kategorier:
+            minne = hk.tekst("minnetype")
+            punkter.append(Huskepunkt(alvor="usikker", kategori="RAM", tittel="Minne",
+                                      forklaring=f"Hovedkortet bruker {minne}. Er minnet du har en annen type, må du ha nytt."
+                                      if minne else "Sjekk at minnet du har passer det nye hovedkortet."))
+        if "Kabinett" not in kategorier:
+            form = hk.tekst("form_factor")
+            punkter.append(Huskepunkt(alvor="usikker", kategori="Kabinett", tittel="Kabinett",
+                                      forklaring=f"Sjekk at kabinettet du har, har plass til et {form}-hovedkort."
+                                      if form else "Sjekk at det nye hovedkortet får plass i kabinettet du har."))
     return punkter
 
 
-def huskeliste_trinn(produkter: list[Produkt]) -> list[str]:
+def huskeliste_trinn(produkter: list[Produkt], ny_pc: bool = True) -> list[str]:
     """The steps the checklist goes through for these parts, shown while it runs."""
     kategorier = {p.kategori for p in produkter}
-    cpu = "CPU" in kategorier
-    if not cpu and "Hovedkort" not in kategorier:
+    cpu, hk = "CPU" in kategorier, "Hovedkort" in kategorier
+    if not cpu and not hk:
         return ["Ser over handlevogna"]
     trinn: list[str] = []
     if cpu:
         trinn += ["Ser om prosessoren har kjøler", "Ser om prosessoren har innebygd grafikk"]
-    if cpu and "Hovedkort" in kategorier:
-        trinn.append("Ser etter minne, lagring og strømforsyning")
-        if "Kabinett" in kategorier:
-            trinn.append("Ser etter operativsystem")
+    if ny_pc and cpu and hk:
+        trinn += ["Ser etter minne, lagring og strømforsyning", "Ser etter operativsystem"]
+    if not ny_pc and hk:
+        trinn.append("Ser hva det nye hovedkortet krever av minne og kabinett")
     return trinn
-
-
-def til_modellen(punkter: list[Huskepunkt]) -> str:
-    """What the model is told, so it neither repeats the list nor says the build is complete."""
-    if not punkter:
-        return ""
-    linjer = "\n".join(f"- {p.tittel}: {p.forklaring}" for p in punkter)
-    return (
-        "\n\nSjekkliste før kassen (kunden ser den allerede, ikke gjenta den). "
-        "Ikke si at bygget er komplett eller klart for kassen:\n" + linjer
-    )
