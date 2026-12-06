@@ -1,7 +1,7 @@
 # Multicom scraper
 
 Collects real product data from multicom.no **once** and turns it into the agent's
-product file (`data_test.json`, same format as `produkter.json`). The agent never calls
+product file (`data_test.json`, the format `backend/kjopsveileder/katalog.py` reads). The agent never calls
 the scraper; it only reads the exported file.
 
 ```
@@ -63,11 +63,8 @@ cd tools/multicom_scraper
    python export_produkter.py
    ```
    Writes `data_test.json` in the repository root.
-4. **Use it in the agent** (from the repository root):
-   ```bash
-   cd ../..
-   PRODUKTDATA_PATH=data_test.json streamlit run app.py
-   ```
+4. **Use it in the agent**: the backend picks up `data_test.json` by itself. Start the
+   solution from the repository root with `./start.sh` (Mac) or `start.ps1` (Windows).
 
 ## What the CSV keeps per product
 

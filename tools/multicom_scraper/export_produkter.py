@@ -1,10 +1,10 @@
-"""Convert the scraped CSV into the agent's product file (same format as produkter.json).
+"""Convert the scraped CSV into the agent's product file (the format backend/kjopsveileder/katalog.py reads).
 
     multicom_products.csv  ->  data_test.json  (in the repository root)
 
 No network: this only reads the CSV made by scraper.py.
 Run from this folder:  python export_produkter.py
-Then start the agent with:  PRODUKTDATA_PATH=data_test.json streamlit run app.py
+The backend uses data_test.json automatically: start it with ./start.sh or start.ps1 from the repository root.
 """
 import argparse
 import csv

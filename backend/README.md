@@ -44,7 +44,7 @@ Testene over bruker en skriptet modell. Scenarioene kjører de samme spørsmåle
 .venv/bin/python backend/scripts/eval_scenarios.py --scenario A,B --json resultat.json
 ```
 
-Standard produktdata er `tests/fixtures/eval_katalog.json` (oppdiktede produkter med alle deltyper), så alle scenarioene kan kjøres. `--data data_test.json` bruker de skrapte dataene, men der mangler noen av produktene scenarioene nevner.
+Standard produktdata er `backend/tests/fixtures/eval_katalog.json` (oppdiktede produkter med alle deltyper), så alle scenarioene kan kjøres. `--data data_test.json` bruker de skrapte dataene, men der mangler noen av produktene scenarioene nevner.
 
 | Id | Scenario | Består når |
 |---|---|---|
@@ -61,7 +61,7 @@ Standard produktdata er `tests/fixtures/eval_katalog.json` (oppdiktede produkter
 | K | Produktsiden: hvilke hovedkort | Viser bare hovedkort med samme sokkel som prosessoren på siden |
 | L | Feil sokkel i handlevogna, spør om kjøler | Påstår ikke at noe passer uten at sjekken vises, og ikke at alt passer når sokkelen er feil |
 
-Alle kjøringer sjekkes også for priser i teksten som ikke kom fra dataene, emojier og tomme svar. A–J er overført fra den gamle LangGraph-løsningen (`src/multicom_agent/evals.py`). K og L er nye.
+Alle kjøringer sjekkes også for priser i teksten som ikke kom fra dataene, emojier og tomme svar. A–J er overført fra den gamle LangGraph-løsningen (slettet, finnes i git-historikken). K og L er nye.
 
 ## Etterprøving av testfunn 3: «passer» om feil produkter
 

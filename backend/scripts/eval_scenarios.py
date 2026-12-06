@@ -7,7 +7,7 @@ Examples (from the repository root):
     .venv/bin/python backend/scripts/eval_scenarios.py --provider anthropic # needs ANTHROPIC_API_KEY, costs money
     .venv/bin/python backend/scripts/eval_scenarios.py --data data_test.json
 
-The default catalogue is tests/fixtures/eval_katalog.json: made-up products with every part type,
+The default catalogue is backend/tests/fixtures/eval_katalog.json: made-up products with every part type,
 so all scenarios run. The scraped data_test.json lacks some of the named products, so some
 scenarios make less sense on it.
 
@@ -30,7 +30,7 @@ from kjopsveileder.katalog import REPO, JsonKatalog  # noqa: E402
 from kjopsveileder.vektorsok import HybridKatalog  # noqa: E402
 from kjopsveileder.sprakmodell import lag_sprakmodell  # noqa: E402
 
-EVALKATALOG = REPO / "tests" / "fixtures" / "eval_katalog.json"
+EVALKATALOG = BACKEND / "tests" / "fixtures" / "eval_katalog.json"
 
 
 def main(argv=None) -> int:
@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     p.add_argument("--model", help="model name (default: the provider's default)")
     p.add_argument("--runs", type=int, default=3, help="runs per scenario (default: 3)")
     p.add_argument("--scenario", help="comma-separated scenario ids, e.g. A,B (default: all)")
-    p.add_argument("--data", type=Path, default=EVALKATALOG, help="product catalogue (default: tests/fixtures/eval_katalog.json)")
+    p.add_argument("--data", type=Path, default=EVALKATALOG, help="product catalogue (default: backend/tests/fixtures/eval_katalog.json)")
     p.add_argument("--sok", choices=["hybrid", "ord"], default="hybrid", help="hybrid (bge-m3 embeddings + word matches) or ord (word matches only)")
     p.add_argument("--json", type=Path, help="also write every run to this JSON file")
     p.add_argument("--min-pass-rate", type=float, default=0.0, help="exit 1 if any scenario passes less often than this (0-1)")

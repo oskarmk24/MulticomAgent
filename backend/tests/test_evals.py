@@ -1,13 +1,15 @@
 """The eval graders must pass a well-behaved model and fail one that skips the rules."""
 
+from pathlib import Path
+
 import pytest
 
 from kjopsveileder.evals import Kjoring, _a_kompatible, _b_feil_sokkel, kjor_scenario, standard_scenarioer
-from kjopsveileder.katalog import REPO, JsonKatalog
+from kjopsveileder.katalog import JsonKatalog
 from kjopsveileder.sprakmodell import Tur, Verktoykall
 from test_api import SkriptetModell
 
-K = JsonKatalog(REPO / "tests" / "fixtures" / "eval_katalog.json")
+K = JsonKatalog(Path(__file__).parent / "fixtures" / "eval_katalog.json")
 
 
 def scenario(sid: str):

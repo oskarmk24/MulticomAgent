@@ -5,7 +5,7 @@ the tests cannot: does the configured model (Gemma via Ollama, or Claude) actual
 show the right products, let the rules decide compatibility, and stay honest? Each scenario
 is run several times, because a real model does not answer the same way every time.
 
-Carried over from the old LangGraph prototype (src/multicom_agent/evals.py, scenarios A-J),
+Carried over from the old LangGraph prototype (scenarios A-J; removed, see the git history),
 and graded on what the new backend sends the customer: text, product cards, checklists and
 the hand-off to customer service. K and L are new and use the page context.
 
@@ -303,7 +303,7 @@ def _vare(katalog: Produktkilde, varenr: str) -> Optional[Vare]:
 def standard_scenarioer(katalog: Produktkilde) -> list[Scenario]:
     """A-C from the spec, E, F, H-J as before, D and G when the data has the parts, and K-L for page context.
 
-    The product names match the eval catalogue (tests/fixtures/eval_katalog.json) and the seed data.
+    The product names match the eval catalogue (backend/tests/fixtures/eval_katalog.json).
     """
     produkter = _alle_produkter(katalog)
     s = [

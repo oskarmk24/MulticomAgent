@@ -1,7 +1,7 @@
 """Deterministic compatibility checks. The language model never decides whether parts fit.
 
 Every check ends as ok, feil or ikke_verifisert. Missing data gives ikke_verifisert, never a guess.
-The rules are carried over from the old prototype (src/multicom_agent/tools/compatibility.py),
+The rules are carried over from the old LangGraph prototype (removed, see the git history),
 rewritten to work on products already looked up by item number and to speak to the customer.
 """
 
