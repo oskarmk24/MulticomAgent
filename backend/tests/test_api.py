@@ -58,7 +58,7 @@ def vare(varenr: str, navn: str = "") -> dict:
 
 def test_handlevogn_sjekkes_uten_modell_og_foreslar_riktig_hovedkort(klient):
     kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001"), vare("DEMO-RAM-01")]}
-    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": kontekst}))
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Sjekk at delene passer sammen", "kontekst": kontekst}))
 
     sjekk = next(e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "kompatibilitet")
     sokkel = next(p for p in sjekk["punkter"] if p["tittel"] == "Prosessor og hovedkort")

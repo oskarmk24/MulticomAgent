@@ -106,7 +106,8 @@ Tjenesten lagrer ingen samtaler. Widgeten sender historikken med hver melding, s
 
 | Avgjøres av kode | Modellen |
 |---|---|
-| Åpningssvar på produktsiden og i handlevogna (ingen modell, svarer straks) | Forstår spørsmålet og velger verktøy |
+| Åpningen: en hilsen som sier at det er en KI-assistent (FK8), og knapper. Ingenting sjekkes før kunden velger | Forstår spørsmålet og velger verktøy |
+| Knappene i handlevogna: «Sjekk at delene passer sammen», «Mangler jeg noe før kassen?» og «Snakk med kundeservice» (ingen modell, svarer straks) | |
 | Hele sjekken av handlevogna og forslag til riktig hovedkort | Skriver den korte forklaringen |
 | Om deler passer (`kompatibilitet.py`): ok / feil / ikke sjekket, aldri gjetting | Velger hvilke produkter som skal vises |
 | Pris, lager og navn på produktkortene, hentet fra katalogen | |
@@ -123,7 +124,7 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 
 ## Sjekkliste før kassen
 
-Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva et PC-bygg i handlevogna mangler for å virke. Den vises etter sjekken når kunden trykker på handlevognknappen, spør om handlevogna, eller spør «mangler jeg noe?».
+Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva et PC-bygg i handlevogna mangler for å virke. Den vises når kunden trykker på «Mangler jeg noe før kassen?», spør om handlevogna, eller skriver «mangler jeg noe?». Etter sjekken av handlevogna tilbys den som en knapp, ikke vist med en gang.
 
 | Punkt | Når |
 |---|---|

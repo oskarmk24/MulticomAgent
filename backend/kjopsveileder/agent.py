@@ -154,14 +154,23 @@ def kompatibilitet_blokk(res: Resultat) -> KompatibilitetBlokk:
     return KompatibilitetBlokk(tittel=tittel, punkter=res.punkter)
 
 
-def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
-    if not k.handlevogn:
-        return [BlokkHendelse(blokk=TekstBlokk(tekst="Handlevogna er tom. Legg i delene du vurderer, så sjekker jeg at de passer sammen."))]
+def _handlevogna(k: Kontekst, katalog: Produktkilde) -> tuple[list[Produkt], list[str]]:
     produkter: list[Produkt] = []
     ukjente: list[str] = []
     for v in k.handlevogn:
         p = katalog.hent(v.varenr, v.navn)
         (produkter.append(p) if p else ukjente.append(v.navn))
+    return produkter, ukjente
+
+
+TOM_HANDLEVOGN = TekstBlokk(tekst="Handlevogna er tom. Legg i delene du vurderer, så sjekker jeg at de passer sammen.")
+
+
+def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
+    """The cart button "Sjekk at delene passer sammen", answered by the rules alone."""
+    if not k.handlevogn:
+        return [BlokkHendelse(blokk=TOM_HANDLEVOGN)]
+    produkter, ukjente = _handlevogna(k, katalog)
     res = sjekk_bygg(produkter, ukjente)
 
     hendelser: list[Hendelse] = [
@@ -169,10 +178,27 @@ def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
         TrinnHendelse(tekst="Sjekker at delene passer sammen"),
         BlokkHendelse(blokk=kompatibilitet_blokk(res)),
     ]
-    vist = Vist()
-    alternativer, _ = _riktig_sokkel(res, katalog, vist)
+    alternativer, _ = _riktig_sokkel(res, katalog, Vist())
     hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
-    return hendelser + _for_kassen(produkter, katalog, vist)
+    # What the build lacks is one tap away, not shown on top of the check.
+    if huskeliste(produkter):
+        hendelser.append(BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_FOR_KASSEN])))
+    return hendelser
+
+
+def _mangler_i_handlevogna(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
+    """The button "Mangler jeg noe før kassen?", answered by the checklist alone, unfolded."""
+    if not k.handlevogn:
+        return [BlokkHendelse(blokk=TOM_HANDLEVOGN)]
+    produkter, _ = _handlevogna(k, katalog)
+    if hendelser := _for_kassen(produkter, katalog, Vist(), apen=True):
+        return hendelser
+    kategorier = {p.kategori for p in produkter}
+    if not ({"CPU", "Hovedkort"} & kategorier):
+        tekst = "Handlevogna har verken prosessor eller hovedkort, så det er ikke et PC-bygg jeg kan se over."
+    else:
+        tekst = "Jeg finner ingen deler som mangler i handlevogna."
+    return [BlokkHendelse(blokk=TekstBlokk(tekst=tekst))]
 
 
 FORSLAG_FOR_MANGLER = {
@@ -257,9 +283,25 @@ def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[li
     return hendelser, til_modellen
 
 
+# The cart's buttons. Pressed, they come back as the customer's message and are answered in code,
+# at once, like the cart button used to be.
+KNAPP_SJEKK_HANDLEVOGN = "Sjekk at delene passer sammen"
+KNAPP_FOR_KASSEN = "Mangler jeg noe før kassen?"
+KNAPP_KUNDESERVICE = "Snakk med kundeservice"
+HILSEN = "Hei! Jeg er Multicoms kjøpsveileder, en KI-assistent."
+
+
 def _apning(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
+    """What the panel shows when it opens: a greeting and buttons, so the customer chooses what to
+    see. Nothing is checked before that: running the cart check and the checklist at once was too
+    much for someone who had only opened the panel. The greeting says it is an AI (FK8)."""
     if k.inngang == "handlevogn":
-        return _sjekk_handlevogn(k, katalog)
+        if not k.handlevogn:
+            return [BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} {TOM_HANDLEVOGN.tekst}"))]
+        return [
+            BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Jeg kan se over handlevogna di før du går til kassen. Hva vil du gjøre?")),
+            BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_SJEKK_HANDLEVOGN, KNAPP_FOR_KASSEN, KNAPP_KUNDESERVICE])),
+        ]
     if k.inngang == "produkt" and k.produkt:
         p = katalog.hent(k.produkt.varenr, k.produkt.navn)
         navn = p.navn if p else k.produkt.navn
@@ -267,11 +309,11 @@ def _apning(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
         if p and p.kategori != "CPU":
             forslag = ["Hva passer denne med?", "Passer den med handlevogna mi?", "Finnes det et billigere alternativ?"]
         return [
-            BlokkHendelse(blokk=TekstBlokk(tekst=f"Hei! Spør meg om **{navn}**, eller om den passer med deler du allerede har.")),
+            BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Spør meg om **{navn}**, eller om den passer med deler du allerede har.")),
             BlokkHendelse(blokk=ForslagBlokk(sporsmal=forslag)),
         ]
     return [
-        BlokkHendelse(blokk=TekstBlokk(tekst="Hei! Jeg hjelper deg å finne deler som passer sammen. Hva skal PC-en brukes til?")),
+        BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Jeg hjelper deg å finne deler som passer sammen. Hva skal PC-en brukes til?")),
         BlokkHendelse(blokk=ForslagBlokk(sporsmal=["Gaming i 1440p", "Redigering av video", "Kontor og skole"])),
     ]
 
@@ -756,8 +798,14 @@ async def svar(
         yield FerdigHendelse()
         return
 
-    if ONSKER_MENNESKE.search(f.melding):
-        yield BlokkHendelse(blokk=KUNDESERVICE)
+    knapp = {
+        KNAPP_SJEKK_HANDLEVOGN: _sjekk_handlevogn,
+        KNAPP_FOR_KASSEN: _mangler_i_handlevogna,
+        KNAPP_KUNDESERVICE: lambda *_: [BlokkHendelse(blokk=KUNDESERVICE)],
+    }.get(f.melding.strip())
+    if ONSKER_MENNESKE.search(f.melding) or (knapp and f.kontekst.inngang == "handlevogn"):
+        for h in knapp(f.kontekst, katalog) if knapp else [BlokkHendelse(blokk=KUNDESERVICE)]:
+            yield h
         yield FerdigHendelse()
         return
 

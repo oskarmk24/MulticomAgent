@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kjopsveileder import api
+from kjopsveileder.agent import KNAPP_FOR_KASSEN, KNAPP_KUNDESERVICE, KNAPP_SJEKK_HANDLEVOGN
 from kjopsveileder.for_kassen import huskeliste, innebygd_grafikk, kjoler_medfolger
 from kjopsveileder.katalog import JsonKatalog, Produkt
 from kjopsveileder.sprakmodell import Tur
@@ -130,33 +131,70 @@ def handlevogn(*varenr):
     return {"inngang": "handlevogn", "handlevogn": [{"varenr": v, "navn": v, "pris": 0} for v in varenr]}
 
 
-def test_handlevognknappen_viser_huskeliste_etter_sjekken(klient):
-    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+def trykk(klient, knapp, *varenr, modell=None):
+    return hendelser(klient(modell).post("/chat", json={"melding": knapp, "kontekst": handlevogn(*varenr)}))
+
+
+class IngenModell:
+    async def tur(self, *_):
+        raise AssertionError("the buttons are answered in code, without the model")
+        yield
+
+
+def test_panelet_apnes_med_hilsen_og_knapper_og_sjekker_ingenting(klient):
+    # The panel used to run the check and the checklist the moment it opened: too much at once.
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
     typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
-    assert typer.index("kompatibilitet") < typer.index("huskeliste")
+    assert typer == ["tekst", "forslag"]
+    assert "KI-assistent" in blokker(h, "tekst")[0]["tekst"]  # FK8: it says it is an AI from the first message
+    assert blokker(h, "forslag")[0]["sporsmal"] == [KNAPP_SJEKK_HANDLEVOGN, KNAPP_FOR_KASSEN, KNAPP_KUNDESERVICE]
+    assert not [e for e in h if e["type"] == "trinn"]
+
+
+def test_tom_handlevogn_apnes_med_hilsen_uten_knapper(klient):
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": handlevogn()}))
+    assert [e["blokk"]["type"] for e in h if e["type"] == "blokk"] == ["tekst"]
+    assert "Handlevogna er tom" in blokker(h, "tekst")[0]["tekst"]
+
+
+def test_sjekkknappen_viser_sjekken_og_tilbyr_huskelisten(klient):
+    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
+    assert typer == ["kompatibilitet", "tekst", "forslag"]
+    assert blokker(h, "forslag")[0]["sporsmal"] == [KNAPP_FOR_KASSEN]
+
+
+def test_sjekkknappen_tilbyr_ikke_huskelisten_nar_ingenting_mangler(klient):
+    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "KJ-LAV", modell=IngenModell())
+    assert blokker(h, "forslag") == []
+
+
+def test_kasseknappen_viser_huskelisten_apen(klient):
+    h = trykk(klient, KNAPP_FOR_KASSEN, "CPU-KF", "HK", "KAB", modell=IngenModell())
     (liste,) = blokker(h, "huskeliste")
     assert liste["tittel"] == "Før kassen"
+    assert liste["apen"] is True
     assert {p["tittel"] for p in liste["punkter"]} == {"Kjøler", "Skjermkort", "Minne", "Lagring", "Strømforsyning", "Windows-lisens"}
 
 
-def test_handlevognknappen_viser_huskelisten_lukket_og_ingenting_utenfor_den(klient):
-    # The full list, coolers and questions on top of the check was too much when the panel opened:
-    # it comes as one folded line, with the cards and questions inside it.
-    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
-    (liste,) = blokker(h, "huskeliste")
-    assert liste["apen"] is False
-    typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
-    assert typer == ["kompatibilitet", "tekst", "huskeliste"]
+def test_kasseknappen_uten_pc_bygg_sier_det(klient):
+    h = trykk(klient, KNAPP_FOR_KASSEN, "KJ-LAV", modell=IngenModell())
+    assert "ikke et PC-bygg" in blokker(h, "tekst")[0]["tekst"]
+
+
+def test_kundeserviceknappen(klient):
+    h = trykk(klient, KNAPP_KUNDESERVICE, "CPU-KF", modell=IngenModell())
+    assert len(blokker(h, "kundeservice")) == 1
 
 
 def test_kjolere_som_passer_sokkel_og_kabinett_foreslas(klient):
-    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    h = trykk(klient, KNAPP_FOR_KASSEN, "CPU-KF", "HK", "KAB")
     kort = [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]]
     assert kort == ["KJ-LAV"]  # KJ-HOY is too tall for the case, KJ-AM4 has the wrong socket
 
 
 def test_oppfolgingssporsmal_for_delene_som_mangler(klient):
-    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    h = trykk(klient, KNAPP_FOR_KASSEN, "CPU-KF", "HK", "KAB")
     assert blokker(h, "huskeliste")[0]["sporsmal"] == ["Hvilket skjermkort passer?", "Hvilket minne passer med hovedkortet?", "Hvilken SSD passer?"]
 
 
@@ -198,10 +236,10 @@ def test_luftkjoler_som_kan_sjekkes_foreslas_foran_vannkjoling(klient, tmp_path)
     sti.write_text(json.dumps(katalog, ensure_ascii=False), encoding="utf-8")
     k = klient()
     api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog(sti)
-    h = hendelser(k.post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    h = hendelser(k.post("/chat", json={"melding": KNAPP_FOR_KASSEN, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
     assert [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]] == ["KJ-LAV", "KJ-VANN"]
 
 
 def test_en_vare_i_tittelen(klient):
-    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF")}))
+    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF")
     assert blokker(h, "kompatibilitet")[0]["tittel"].startswith("1 vare sjekket")

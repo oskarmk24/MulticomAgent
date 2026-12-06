@@ -31,7 +31,7 @@ function somHistorikk(meldinger: Melding[]): Tidligere[] {
 
 const titler: Record<Inngang, string> = {
   produkt: "Spør om produktet",
-  handlevogn: "Sjekk handlevogna",
+  handlevogn: "Se over handlevogna",
   generell: "Kjøpsveileder",
 };
 
@@ -86,15 +86,15 @@ export function Panel({ buss, config }: { buss: EventTarget; config: VertConfig 
       const ny = (e as CustomEvent<ApneDetalj>).detail.inngang;
       forrigeFokus.current = (document.activeElement as HTMLElement) ?? null;
       settApen(true);
-      // The panel opens blank and waits for the customer. The exception is the cart button,
-      // whose label ("Sjekk at delene passer sammen") asks for the check, so it runs straight away
-      // and starts fresh each time, because the cart may have changed.
-      // Reopening from the same product keeps the conversation.
-      if (ny === "handlevogn" || ny !== inngang) {
+      // A new conversation opens with a greeting and buttons, so the customer chooses what to see.
+      // Nothing is checked before that: running the cart check and the checklist the moment the
+      // panel opened was too much at once. The greeting comes from the backend, in code, without
+      // the model. The cart starts fresh each time, because it may have changed; reopening from
+      // the same product keeps the conversation.
+      const nySamtale = ny === "handlevogn" || ny !== inngang || meldinger.length === 0;
+      if (nySamtale) {
         settInngang(ny);
         settMeldinger([]);
-      }
-      if (ny === "handlevogn") {
         const k = await byggKontekst(ny, config);
         kontekst.current = k;
         kjor(null, k);
