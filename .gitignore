@@ -49,6 +49,9 @@ data_test.json
 
 # Scraper output (tools/multicom_scraper). Raw data, regenerate with the scraper.
 tools/multicom_scraper/*.csv
+# Course report and lecturer feedback: they hold the group's names and UiA addresses
 MAIN IS-219 Oppgave Multicom.pdf
+MAIN IS-219 Oppgave Multicom.md
+Tilbakemelding MulticomProsjekt.md
 rapport/kapittel-5-implementasjon.md
 .claude/launch.json
