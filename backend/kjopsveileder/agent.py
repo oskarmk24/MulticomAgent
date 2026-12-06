@@ -7,13 +7,15 @@
 """
 
 import ast
+import asyncio
 from dataclasses import dataclass, field
 import json
+import os
 import re
 from typing import AsyncIterator, Callable, Optional
 
 from .katalog import Produkt, Produktkilde, navneord
-from .for_kassen import huskeliste, til_modellen as huskeliste_til_modellen
+from .for_kassen import huskeliste, huskeliste_trinn, til_modellen as huskeliste_til_modellen
 from .kompatibilitet import Resultat, kjoler_og_kabinett, kortnavn, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
@@ -173,17 +175,32 @@ def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
     produkter, ukjente = _handlevogna(k, katalog)
     res = sjekk_bygg(produkter, ukjente)
 
-    hendelser: list[Hendelse] = [
-        TrinnHendelse(tekst="Henter delene i handlevogna"),
-        TrinnHendelse(tekst="Sjekker at delene passer sammen"),
-        BlokkHendelse(blokk=kompatibilitet_blokk(res)),
-    ]
+    hendelser: list[Hendelse] = [TrinnHendelse(tekst="Henter delene i handlevogna")]
+    hendelser += [TrinnHendelse(tekst=t) for t in _sjekkens_trinn(res)]
+    hendelser.append(BlokkHendelse(blokk=kompatibilitet_blokk(res)))
     alternativer, _ = _riktig_sokkel(res, katalog, Vist())
     hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
     # What the build lacks is one tap away, not shown on top of the check.
     if huskeliste(produkter):
         hendelser.append(BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_FOR_KASSEN])))
     return hendelser
+
+
+def _smaa(tittel: str) -> str:
+    """'Prosessor og hovedkort' -> 'prosessor og hovedkort', but 'M.2-spor' stays."""
+    return tittel if tittel[1:2].isupper() or tittel[1:2] == "." else tittel[:1].lower() + tittel[1:]
+
+
+def _sjekkens_trinn(res: Resultat) -> list[str]:
+    """One step per thing the rules checked, in order, so the customer sees what is being checked."""
+    trinn: list[str] = []
+    for pk in res.punkter:
+        if pk.tittel in res.ukjente:
+            continue  # "no data about this item" is not a check that ran
+        tekst = f"Sjekker {_smaa(pk.tittel)}"
+        if tekst not in trinn:
+            trinn.append(tekst)
+    return trinn or ["Sjekker at delene passer sammen"]
 
 
 def _mangler_i_handlevogna(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
@@ -240,7 +257,7 @@ def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", a
         kort = [ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Kjøler som støtter {sokkel}") for k in kjolere]
     sporsmal = [FORSLAG_FOR_MANGLER[pk.kategori] for pk in punkter if pk.alvor == "mangler" and pk.kategori in FORSLAG_FOR_MANGLER]
     blokk = HuskelisteBlokk(tittel="Før kassen", punkter=punkter, kort=kort, sporsmal=sporsmal[:3], apen=apen)
-    return [TrinnHendelse(tekst="Sjekker om noe mangler før kassen"), BlokkHendelse(blokk=blokk)]
+    return [*(TrinnHendelse(tekst=t) for t in huskeliste_trinn(produkter)), BlokkHendelse(blokk=blokk)]
 
 
 @dataclass
@@ -316,6 +333,22 @@ def _apning(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
         BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Jeg hjelper deg å finne deler som passer sammen. Hva skal PC-en brukes til?")),
         BlokkHendelse(blokk=ForslagBlokk(sporsmal=["Gaming i 1440p", "Redigering av video", "Kontor og skole"])),
     ]
+
+
+# The rules answer the cart's buttons in milliseconds. Shown all at once, the result looked like a
+# canned reply; a short pause after each step shows the checks being made, one by one. The steps
+# are the real checks, only paced. SJEKK_PAUSE_S=0 turns it off (the tests do).
+SJEKK_PAUSE_S = float(os.environ.get("SJEKK_PAUSE_S", "0.45"))
+SJEKK_MAKS_S = 3.0  # the whole sequence, however many parts the cart holds
+
+
+async def _i_tempo(hendelser: list[Hendelse]) -> AsyncIterator[Hendelse]:
+    trinn = sum(isinstance(h, TrinnHendelse) for h in hendelser)
+    pause = min(SJEKK_PAUSE_S, SJEKK_MAKS_S / trinn) if trinn else 0
+    for h in hendelser:
+        yield h
+        if isinstance(h, TrinnHendelse) and pause:
+            await asyncio.sleep(pause)
 
 
 KUNDESERVICE = KundeserviceBlokk(tekst="Jeg kan sende samtalen videre til kundeservice, så slipper du å forklare alt på nytt.")
@@ -804,7 +837,8 @@ async def svar(
         KNAPP_KUNDESERVICE: lambda *_: [BlokkHendelse(blokk=KUNDESERVICE)],
     }.get(f.melding.strip())
     if ONSKER_MENNESKE.search(f.melding) or (knapp and f.kontekst.inngang == "handlevogn"):
-        for h in knapp(f.kontekst, katalog) if knapp else [BlokkHendelse(blokk=KUNDESERVICE)]:
+        hendelser = knapp(f.kontekst, katalog) if knapp else [BlokkHendelse(blokk=KUNDESERVICE)]
+        async for h in _i_tempo(hendelser):
             yield h
         yield FerdigHendelse()
         return

@@ -112,6 +112,22 @@ def huskeliste(produkter: list[Produkt]) -> list[Huskepunkt]:
     return punkter
 
 
+def huskeliste_trinn(produkter: list[Produkt]) -> list[str]:
+    """The steps the checklist goes through for these parts, shown while it runs."""
+    kategorier = {p.kategori for p in produkter}
+    cpu = "CPU" in kategorier
+    if not cpu and "Hovedkort" not in kategorier:
+        return ["Ser over handlevogna"]
+    trinn: list[str] = []
+    if cpu:
+        trinn += ["Ser om prosessoren har kjøler", "Ser om prosessoren har innebygd grafikk"]
+    if cpu and "Hovedkort" in kategorier:
+        trinn.append("Ser etter minne, lagring og strømforsyning")
+        if "Kabinett" in kategorier:
+            trinn.append("Ser etter operativsystem")
+    return trinn
+
+
 def til_modellen(punkter: list[Huskepunkt]) -> str:
     """What the model is told, so it neither repeats the list nor says the build is complete."""
     if not punkter:

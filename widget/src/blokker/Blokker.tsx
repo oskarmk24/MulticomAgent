@@ -71,7 +71,7 @@ export function Kompatibilitet({ tittel, punkter }: { tittel: string; punkter: K
       <h3 class="kompatibilitet-tittel">{tittel}</h3>
       <ul>
         {punkter.map((p, i) => (
-          <li key={i} class={`punkt punkt-${p.status}`}>
+          <li key={i} class={`punkt punkt-${p.status}`} style={{ animationDelay: `${i * 140}ms` }}>
             <StatusIkon status={p.status} />
             <div>
               <div class="punkt-hode">
@@ -131,7 +131,7 @@ export function Huskeliste({
       </summary>
       <ul class="huskeliste-punkter">
         {punkter.map((p, i) => (
-          <li key={i} class={`punkt punkt-${p.alvor}`}>
+          <li key={i} class={`punkt punkt-${p.alvor}`} style={{ animationDelay: `${i * 140}ms` }}>
             <span class={`status-ikon status-${p.alvor}`} aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16">
                 <path

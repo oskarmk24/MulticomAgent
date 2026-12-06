@@ -243,3 +243,45 @@ def test_luftkjoler_som_kan_sjekkes_foreslas_foran_vannkjoling(klient, tmp_path)
 def test_en_vare_i_tittelen(klient):
     h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF")
     assert blokker(h, "kompatibilitet")[0]["tittel"].startswith("1 vare sjekket")
+
+
+# ---------- the buttons' steps, paced ----------
+
+def trinn(h) -> list[str]:
+    return [e["tekst"] for e in h if e["type"] == "trinn"]
+
+
+def test_sjekkknappen_viser_ett_steg_per_sjekk_for_resultatet(klient):
+    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    assert trinn(h) == ["Henter delene i handlevogna", "Sjekker prosessor og hovedkort", "Sjekker hovedkort og kabinett"]
+    typer = [e["type"] if e["type"] != "blokk" else e["blokk"]["type"] for e in h]
+    assert typer.index("kompatibilitet") > max(i for i, t in enumerate(typer) if t == "trinn")
+
+
+def test_kasseknappen_viser_stegene_den_gaar_gjennom(klient):
+    h = trykk(klient, KNAPP_FOR_KASSEN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    assert trinn(h) == [
+        "Ser om prosessoren har kjøler",
+        "Ser om prosessoren har innebygd grafikk",
+        "Ser etter minne, lagring og strømforsyning",
+        "Ser etter operativsystem",
+    ]
+
+
+def test_stegene_kommer_med_pause_og_aldri_mer_enn_tre_sekunder_i_alt(klient, monkeypatch):
+    from kjopsveileder import agent
+
+    pauser: list[float] = []
+
+    async def sov(s):
+        pauser.append(s)
+
+    monkeypatch.setattr(agent, "SJEKK_PAUSE_S", 0.45)
+    monkeypatch.setattr(agent.asyncio, "sleep", sov)
+    trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    assert pauser == [0.45, 0.45, 0.45]
+
+    pauser.clear()
+    monkeypatch.setattr(agent, "SJEKK_MAKS_S", 0.9)
+    trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    assert sum(pauser) <= 0.9 + 1e-9

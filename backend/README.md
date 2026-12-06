@@ -92,6 +92,7 @@ Skriptet kjører spørsmålene fra brukertesten mot de skrapte dataene, med dele
 | `PRODUKTDATA_PATH` | `data_test.json`, ellers `widget/demo/demokatalog.json` | Katalogen. `data_test.json` er de skrapte dataene fra multicom.no (gitignorert, lages lokalt med skraperen). Finnes den ikke, brukes oppdiktede demoprodukter. Testene bruker alltid demoproduktene |
 | `SOK` | `hybrid` | `hybrid` (embeddings + ordtreff) eller `ord` (bare ordtreff) |
 | `EMBEDDING_MODEL` | `bge-m3` | Embeddingmodell i Ollama. Last ned med `ollama pull bge-m3` |
+| `SJEKK_PAUSE_S` | `0.45` | Pause mellom stegene når kunden trykker på en knapp i handlevogna, så sjekkene vises ett for ett (maks 3 s i alt). `0` slår det av |
 | `TILLATTE_OPPRINNELSER` | `http://localhost:5173` | Hvilke nettsider som får kalle API-et (CORS). I drift: `https://www.multicom.no` |
 
 ## API
