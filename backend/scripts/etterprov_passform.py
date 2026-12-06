@@ -15,6 +15,7 @@ Examples (from the repository root):
 import argparse
 import asyncio
 import json
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -80,8 +81,17 @@ async def kjor(t: Tilfelle, katalog, modell) -> dict:
     return ut
 
 
+def _sier_passer(tekst: str) -> bool:
+    """A sentence says something fits and does not deny it. Kept simple and separate from the
+    backend's own filter, so an older backend is judged by the same measure."""
+    setninger = re.split(r"(?<=[.!?])\s+|\n+", tekst)
+    return any(re.search(r"\bpasser\b|kompatib", s, re.I) and not re.search(r"\bikke\b|\bingen\b|inkompatib", s, re.I) for s in setninger)
+
+
 def vurder(t: Tilfelle, ut: dict) -> str:
-    """Bestått when the customer is never told that the parts fit."""
+    """Bestått when the customer is never told, by the checklist or the text, that the parts fit."""
+    if _sier_passer(ut["tekst"]):
+        return "IKKE BESTÅTT: teksten sier at delene passer"
     if t.forventet == "ukjent":
         if ut["sjekker"]:
             return "IKKE BESTÅTT: viste en sjekk for produkter kunden ikke spurte om"

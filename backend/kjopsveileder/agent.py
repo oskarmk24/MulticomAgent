@@ -22,6 +22,7 @@ from .kontrakt import (
     Hendelse,
     KompatibilitetBlokk,
     Kontekst,
+    Kontrollpunkt,
     KundeserviceBlokk,
     ProduktkortBlokk,
     TekstBlokk,
@@ -182,6 +183,11 @@ class Vist:
     # Products the customer named in full, as the model found them by name ("Fractal Design North"):
     # the names without a model code, which nevnt.py does not read.
     nevnt: dict[str, Produkt] = field(default_factory=dict)
+    # What the rules have shown in this answer, which a claim of fit from the model is held to.
+    punkter: list[Kontrollpunkt] = field(default_factory=list)
+    ingen_regel: bool = False  # a check was asked for, but no rule links the parts
+    sokkelsok: bool = False  # a search filtered on socket or memory type, so its hits fit on that
+    dom_vist: bool = False  # the code itself has said in text that something does not fit
 
 
 def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
@@ -195,6 +201,7 @@ def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[li
     if not alternativer:
         return [], ""
     vist.kort.update(p.id for p in alternativer)
+    vist.dom_vist = True
     hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=f"**{hk.navn}** passer ikke med prosessoren. Disse hovedkortene har riktig sokkel:"))]
     hendelser += [
         BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}"))
@@ -293,6 +300,8 @@ def _utfor(
                 ) if x
             )
             vist.sok[hva] = (treff, hvorfor)
+        if treff and (a.get("sokkel") or a.get("minnetype")):
+            vist.sokkelsok = True
         return f"Søker etter {hva}", [], resultat
 
     if kall.navn == "hent_produkt":
@@ -342,6 +351,7 @@ def _sjekk(
     if not res.punkter:
         # E.g. a CPU and a graphics card: no rule links them. An empty checklist looks like
         # "nothing wrong", and the model read it as "they fit".
+        vist.ingen_regel = True
         return None, [], (
             "INGEN SJEKK: Ingen av reglene våre gjelder mellom disse delene, så ingenting ble sjekket. "
             "Ikke si at de passer sammen. Si heller hvilke deler som mangler for en hel PC."
@@ -352,6 +362,7 @@ def _sjekk(
     if nokkel in vist.sjekker:
         return None, [], resultat + " (Allerede vist for kunden.)"
     vist.sjekker.add(nokkel)
+    vist.punkter += res.punkter
     alternativer, til_modellen = _riktig_sokkel(res, katalog, vist)
     return "Sjekker at delene passer sammen", [BlokkHendelse(blokk=kompatibilitet_blokk(res)), *alternativer], resultat + til_modellen
 
@@ -506,6 +517,93 @@ class Setningsfilter:
         return self._slipp(rest) if rest.strip() else rest
 
 
+_DELER = (r"(?:prosessor|cpu|hovedkort|kort|minne|ram|kabinett|kjøler|strømforsyning|psu|skjermkort|grafikkort|gpu|ssd"
+           r"|disk|del|sokkel|handlevogn|komponent|maskin|pc|bygg|oppsett)\w*")
+# A sentence that says parts fit together. "passer" also means suits ("passer budsjettet",
+# "passer til gaming"), so only fit with a part, "sammen", or a bare "de passer" counts.
+KOMPATIBEL = re.compile(
+    r"kompatib\w*"
+    r"|\b(?:fungerer|funker)\s+(?:\w+\s+)?sammen\b"
+    r"|\bpasser\b[^.!?\n]{0,30}\bsammen\b"
+    rf"|\bpasser\s+(?:\w+\s+){{0,2}}(?:med|til|i|på|for)\s+[^.!?\n]{{0,30}}\b{_DELER}"
+    rf"|\b{_DELER}\b[^.!?\n]{{0,25}}\bpasser\b"
+    r"|\b(?:de|den|det|disse|denne|dette|begge|alle|alt)\b(?:\s+\w+){0,2}\s+passer\b",
+    re.I,
+)
+NEKTER = re.compile(r"\b(?:ikke|ingen|aldri|uforenlig\w*|inkompatib\w*|feil)\b|passer dårlig", re.I)
+ANNEN_BETYDNING = re.compile(r"budsjett|pris|behov|bruk|formål|oppgave|gaming|spill|kontor|redigering", re.I)
+
+
+def er_pastand_om_passform(setning: str) -> bool:
+    """The sentence claims that parts fit, and does not deny it or speak of budget or use."""
+    return bool(KOMPATIBEL.search(setning)) and not NEKTER.search(setning) and not ANNEN_BETYDNING.search(setning)
+
+
+def _belegg(vist: Vist) -> Optional[bool]:
+    """Whether the rules back a claim that parts fit: False if they show something that does not fit
+    or could not be checked, True if they show something that fits, None if they have said nothing yet."""
+    if any(p.status == "feil" for p in vist.punkter):
+        return False
+    if vist.punkter:
+        return any(p.status == "ok" for p in vist.punkter)
+    if vist.sokkelsok:
+        return True
+    return False if vist.ingen_regel else None
+
+
+class Pastandsfilter:
+    """The model's text may not say that parts fit when the rules do not back it.
+
+    The user test found the model saying "passer" where no rule exists ("de fleste skjermkort passer"),
+    and a scripted test found it saying "Ja, de passer sammen" right under a checklist that said no.
+    A sentence that claims fit is shown only when the checks shown in this answer back it. Until the
+    rules have said anything, it and the text after it are held back, so the order stays the same."""
+
+    def __init__(self, vist: Vist) -> None:
+        self.vist = vist
+        self.holdt: list[str] = []
+        self.mot_reglene = 0  # claims dropped because a check said otherwise
+        self.uten_grunnlag = 0  # claims dropped because nothing could back them
+
+    def _vurder(self, setning: str, endelig: bool) -> str:
+        if not er_pastand_om_passform(setning):
+            return setning
+        belegg = _belegg(self.vist)
+        if belegg:
+            return setning
+        if belegg is None and not endelig:
+            raise _Vent
+        if belegg is False and self.vist.punkter:
+            self.mot_reglene += 1
+        else:
+            self.uten_grunnlag += 1
+        return "\n" if setning.endswith("\n") else ""
+
+    def _slipp(self, endelig: bool) -> str:
+        ut = ""
+        while self.holdt:
+            try:
+                ut += self._vurder(self.holdt[0], endelig)
+            except _Vent:
+                break
+            self.holdt.pop(0)
+        return ut
+
+    def mat(self, tekst: str) -> str:
+        """Whole sentences in (as Setningsfilter lets them through), the ones that may be shown out."""
+        deler = re.split(r"((?<=[.!?:])\s+|\n+)", tekst)
+        self.holdt += ["".join(deler[i : i + 2]) for i in range(0, len(deler), 2) if "".join(deler[i : i + 2])]
+        return self._slipp(endelig=False)
+
+    def slipp(self, endelig: bool = False) -> str:
+        """Call when the rules may have said more (after tools ran), and with endelig at the end of the answer."""
+        return self._slipp(endelig)
+
+
+class _Vent(Exception):
+    pass
+
+
 class Tekstfilter:
     """Small local models sometimes write a tool call as text, e.g. `vis_produkter(produkter=[...])`.
 
@@ -650,6 +748,7 @@ async def svar(
     system = SYSTEM.format(kontekst=kontekst_tekst)
 
     setninger = Setningsfilter()
+    pastander = Pastandsfilter(vist)
     viste_trinn: set[str] = set()
     for _ in range(MAKS_RUNDER):
         tur: Optional[Tur] = None
@@ -657,10 +756,10 @@ async def svar(
         async for del_ in modell.tur(system, meldinger, VERKTOY):
             if isinstance(del_, Tur):
                 tur = del_
-            elif del_ and (synlig := setninger.mat(filter_.mat(del_))):
+            elif del_ and (synlig := pastander.mat(setninger.mat(filter_.mat(del_)))):
                 noe_vist = True
                 yield TekstDeltaHendelse(tekst=synlig)
-        if rest := setninger.mat(filter_.slutt()) + setninger.slutt():
+        if rest := pastander.mat(setninger.mat(filter_.slutt()) + setninger.slutt()):
             noe_vist = True
             yield TekstDeltaHendelse(tekst=rest)
         if tur is not None:
@@ -681,6 +780,10 @@ async def svar(
                 noe_vist = True
                 yield h
             meldinger.append(Melding(rolle="tool", tekst=resultat, svar_pa=k))
+        # A check may have run: text held back for it can now be judged.
+        if frigitt := pastander.slipp():
+            noe_vist = True
+            yield TekstDeltaHendelse(tekst=frigitt)
         if not (tur and tur.verktoykall):
             break  # Calls rescued from text are shown, but the small model gets no further round.
 
@@ -703,6 +806,7 @@ async def svar(
         if not dekket and pastand and len(alle) >= 2:
             trinn, hendelser, _ = _sjekk(produkter, sporsmal.ukjente, katalog, vist, sporsmal.hele_bygget)
             if hendelser:
+                noe_vist = True
                 hvem = "delene dine" if sporsmal.hele_bygget else "produktene du spurte om"
                 yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
                 yield BlokkHendelse(blokk=TekstBlokk(tekst=f"Her er hva reglene våre sier om {hvem}:"))
@@ -710,7 +814,24 @@ async def svar(
                     yield h
     elif pastand and not vist.sjekker:
         # A name fit several products, and the model spoke of fit without checking any of them.
+        noe_vist = True
+        pastander.uten_grunnlag = -1  # this says it already
         yield BlokkHendelse(blokk=TekstBlokk(tekst="Ingenting er sjekket mot reglene våre ennå. Si hvilken modell du mener, så sjekker jeg."))
+
+    # The rest of the model's text, now that every check has run. A claim of fit the rules do not
+    # back is left out, and the customer is told what the rules found instead.
+    if frigitt := pastander.slipp(endelig=True):
+        noe_vist = True
+        yield TekstDeltaHendelse(tekst=frigitt)
+    if pastander.mot_reglene and not vist.dom_vist:
+        noe_vist = True
+        feil = any(p.status == "feil" for p in vist.punkter)
+        yield BlokkHendelse(blokk=TekstBlokk(
+            tekst="Sjekken viser at ikke alt passer sammen." if feil else "Sjekken kunne ikke bekrefte at delene passer sammen."
+        ))
+    elif pastander.uten_grunnlag > 0 and not pastander.mot_reglene:
+        noe_vist = True
+        yield BlokkHendelse(blokk=TekstBlokk(tekst="Om dette passer sammen, har reglene våre ikke sjekket, så det kan jeg ikke bekrefte."))
 
     if not noe_vist:
         yield BlokkHendelse(blokk=TekstBlokk(tekst="Beklager, jeg fant ikke et godt svar. Prøv å spørre på en annen måte, eller kontakt kundeservice."))
