@@ -149,3 +149,18 @@ button, textarea { font: inherit; color: inherit; }
 .send { flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--mc-radius); background: var(--mc-lime); color: var(--mc-paa-lime); cursor: pointer; display: grid; place-items: center; }
 .send:disabled { background: var(--mc-flate-2); color: var(--mc-dempet); cursor: default; }
 .fot { margin: 0; padding: 4px 16px 12px; font-size: 11px; color: var(--mc-dempet); background: var(--mc-bg-dyp); }
+
+/* The checklist before checkout, folded to one line until opened. */
+.huskeliste { padding: 0; }
+.huskeliste-sammendrag { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.huskeliste-sammendrag::-webkit-details-marker { display: none; }
+.huskeliste-sammendrag:focus-visible { outline: 2px solid var(--mc-lime); outline-offset: -2px; border-radius: 6px; }
+.huskeliste-tekst { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.huskeliste-tekst .punkt-forklaring { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.huskeliste-pil { flex: none; color: var(--mc-dempet); transition: transform .15s; }
+.huskeliste[open] .huskeliste-pil { transform: rotate(180deg); }
+.huskeliste[open] .huskeliste-tekst .punkt-forklaring { display: none; }
+.huskeliste .huskeliste-punkter { list-style: none; margin: 0; padding: 4px 14px 0; display: flex; flex-direction: column; gap: 12px; }
+.huskeliste-kort { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 0; }
+.huskeliste .forslag { padding: 12px 14px 0; }
+.huskeliste .kompatibilitet-kilde { margin: 12px 14px 14px; }

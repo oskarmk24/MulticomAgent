@@ -135,20 +135,29 @@ def test_handlevognknappen_viser_huskeliste_etter_sjekken(klient):
     typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
     assert typer.index("kompatibilitet") < typer.index("huskeliste")
     (liste,) = blokker(h, "huskeliste")
-    assert liste["tittel"] == "Før du går til kassen"
+    assert liste["tittel"] == "Før kassen"
     assert {p["tittel"] for p in liste["punkter"]} == {"Kjøler", "Skjermkort", "Minne", "Lagring", "Strømforsyning", "Windows-lisens"}
+
+
+def test_handlevognknappen_viser_huskelisten_lukket_og_ingenting_utenfor_den(klient):
+    # The full list, coolers and questions on top of the check was too much when the panel opened:
+    # it comes as one folded line, with the cards and questions inside it.
+    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    (liste,) = blokker(h, "huskeliste")
+    assert liste["apen"] is False
+    typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
+    assert typer == ["kompatibilitet", "tekst", "huskeliste"]
 
 
 def test_kjolere_som_passer_sokkel_og_kabinett_foreslas(klient):
     h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
-    kort = [b["vare"]["varenr"] for b in blokker(h, "produktkort")]
+    kort = [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]]
     assert kort == ["KJ-LAV"]  # KJ-HOY is too tall for the case, KJ-AM4 has the wrong socket
 
 
 def test_oppfolgingssporsmal_for_delene_som_mangler(klient):
     h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
-    (forslag,) = blokker(h, "forslag")
-    assert forslag["sporsmal"] == ["Hvilket skjermkort passer?", "Hvilket minne passer med hovedkortet?", "Hvilken SSD passer?"]
+    assert blokker(h, "huskeliste")[0]["sporsmal"] == ["Hvilket skjermkort passer?", "Hvilket minne passer med hovedkortet?", "Hvilken SSD passer?"]
 
 
 def test_mangler_jeg_noe_viser_huskelisten_og_modellen_far_vite_det(klient):
@@ -161,7 +170,8 @@ def test_mangler_jeg_noe_viser_huskelisten_og_modellen_far_vite_det(klient):
                 yield d
 
     h = hendelser(klient(Lytter()).post("/chat", json={"melding": "Mangler jeg noe?", "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
-    assert len(blokker(h, "huskeliste")) == 1
+    (liste,) = blokker(h, "huskeliste")
+    assert liste["apen"] is True  # asked for, so shown in full
     assert "Sjekkliste før kassen" in sett[0] and "Windows-lisens" in sett[0]
 
 
@@ -189,7 +199,7 @@ def test_luftkjoler_som_kan_sjekkes_foreslas_foran_vannkjoling(klient, tmp_path)
     k = klient()
     api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog(sti)
     h = hendelser(k.post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
-    assert [b["vare"]["varenr"] for b in blokker(h, "produktkort")] == ["KJ-LAV", "KJ-VANN"]
+    assert [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]] == ["KJ-LAV", "KJ-VANN"]
 
 
 def test_en_vare_i_tittelen(klient):

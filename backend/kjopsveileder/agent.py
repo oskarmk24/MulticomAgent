@@ -184,19 +184,17 @@ FORSLAG_FOR_MANGLER = {
 }
 
 
-def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist") -> list[Hendelse]:
+def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", apen: bool = False) -> list[Hendelse]:
     """The checklist before checkout (FK6), with coolers that fit when the CPU comes without one,
-    and follow-up questions for the other missing parts. Empty when the parts are not a PC build."""
+    and follow-up questions for the other missing parts, all in one block the widget folds to a
+    line unless `apen`. Empty when the parts are not a PC build."""
     if vist.huskeliste_vist:
         return []
     punkter = huskeliste(produkter)
     if not punkter:
         return []
     vist.huskeliste_vist = True
-    hendelser: list[Hendelse] = [
-        TrinnHendelse(tekst="Sjekker om noe mangler før kassen"),
-        BlokkHendelse(blokk=HuskelisteBlokk(tittel="Før du går til kassen", punkter=punkter)),
-    ]
+    kort: list[ProduktkortBlokk] = []
     cpu = next((p for p in produkter if p.kategori == "CPU"), None)
     kabinett = next((p for p in produkter if p.kategori == "Kabinett"), None)
     if cpu and any(pk.kategori == "Kjøler" and pk.alvor == "mangler" for pk in punkter) and cpu.tekst("socket_type"):
@@ -212,14 +210,11 @@ def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist") -
              if k.id not in vist.kort and not any(pk.status == "feil" for pk in kjoler_og_kabinett(k, kabinett))),
             key=rang,
         )[:2]
-        if kjolere:
-            vist.kort.update(k.id for k in kjolere)
-            hendelser.append(BlokkHendelse(blokk=TekstBlokk(tekst=f"Disse kjølerne passer sokkelen {sokkel}:")))
-            hendelser += [BlokkHendelse(blokk=ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Støtter {sokkel}")) for k in kjolere]
+        vist.kort.update(k.id for k in kjolere)
+        kort = [ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Kjøler som støtter {sokkel}") for k in kjolere]
     sporsmal = [FORSLAG_FOR_MANGLER[pk.kategori] for pk in punkter if pk.alvor == "mangler" and pk.kategori in FORSLAG_FOR_MANGLER]
-    if sporsmal:
-        hendelser.append(BlokkHendelse(blokk=ForslagBlokk(sporsmal=sporsmal[:3])))
-    return hendelser
+    blokk = HuskelisteBlokk(tittel="Før kassen", punkter=punkter, kort=kort, sporsmal=sporsmal[:3], apen=apen)
+    return [TrinnHendelse(tekst="Sjekker om noe mangler før kassen"), BlokkHendelse(blokk=blokk)]
 
 
 @dataclass
@@ -807,7 +802,7 @@ async def svar(
     handlevogn = [p for v in f.kontekst.handlevogn if (p := katalog.hent(v.varenr, v.navn))]
     om_handlevogna = sporsmal is not None and sporsmal.hele_bygget and SPOR_OM_PASSFORM.search(f.melding)
     if handlevogn and (om_handlevogna or SPOR_OM_MANGLER.search(f.melding)):
-        for h in _for_kassen(handlevogn, katalog, vist):
+        for h in _for_kassen(handlevogn, katalog, vist, apen=bool(SPOR_OM_MANGLER.search(f.melding))):
             noe_vist = True
             yield h
         if vist.huskeliste_vist:

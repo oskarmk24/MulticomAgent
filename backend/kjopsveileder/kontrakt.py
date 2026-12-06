@@ -57,6 +57,11 @@ class HuskelisteBlokk(BaseModel):
     type: Literal["huskeliste"] = "huskeliste"
     tittel: str
     punkter: list[Huskepunkt]
+    kort: list[ProduktkortBlokk] = []  # parts that would fill a gap, e.g. coolers for the socket
+    sporsmal: list[str] = []  # follow-up questions about the missing parts
+    # Folded to one line unless the customer asked for it ("mangler jeg noe?"): after the cart
+    # check, the full list on top of everything else was too much at once.
+    apen: bool = False
 
 
 class ForslagBlokk(BaseModel):

@@ -31,7 +31,16 @@ export type Blokk =
   | { type: "tekst"; tekst: string }
   | { type: "produktkort"; vare: Vare; begrunnelse?: string }
   | { type: "kompatibilitet"; tittel: string; punkter: Kontrollpunkt[] }
-  | { type: "huskeliste"; tittel: string; punkter: Huskepunkt[] }
+  | {
+      type: "huskeliste";
+      tittel: string;
+      punkter: Huskepunkt[];
+      /** Parts that would fill a gap, e.g. coolers for the socket. */
+      kort?: { vare: Vare; begrunnelse?: string | null }[];
+      sporsmal?: string[];
+      /** Unfolded from the start: the customer asked what is missing. */
+      apen?: boolean;
+    }
   | { type: "forslag"; sporsmal: string[] }
   | { type: "kundeservice"; tekst: string };
 
