@@ -159,10 +159,10 @@ def test_l_sjekk_som_mangler_deler_fra_siden_kjores_pa_nytt_med_alt():
 
 def test_d_delene_modellen_fant_med_fullt_navn_kommer_med_i_sjekken():
     # Gemma: the code checked the CPU and board (model codes), the model searched the memory and the
-    # case by name, checked nothing, and said "to deler som passer perfekt". The guard checks all four.
+    # SSD by name, checked nothing, and said "to deler som passer perfekt". The guard checks all four.
     s = scenario("D")
     sok = [kall("sok_produkter", kategori="RAM", tekst="Kingston FURY Beast DDR5 6000 MHz CL30"),
-           kall("sok_produkter", kategori="Kabinett", tekst="Fractal Design North")]
+           kall("sok_produkter", kategori="SSD", tekst="Samsung 990 PRO - SSD - 2 TB")]
     r = kjor_scenario(s, K, svarer(sok, "Det ser ut som at du har valgt to deler som passer perfekt sammen!"))
     assert r.sjekker[0]["tittel"].startswith("2 varer sjekket")
     assert r.sjekker[-1]["tittel"] == "4 varer sjekket"

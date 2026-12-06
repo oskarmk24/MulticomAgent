@@ -32,7 +32,6 @@ HK = produkt("HK", "ASUS - PRIME B760-PLUS hovedkort - ATX - LGA1700", "Hovedkor
 RAM = produkt("RAM", "Kingston FURY 32GB DDR5", "RAM")
 SSD = produkt("SSD", "Samsung 990 PRO 1TB M.2", "SSD")
 PSU = produkt("PSU", "Corsair RM750e", "PSU")
-KAB = produkt("KAB", "Fractal Design North - midi tower - ATX", "Kabinett")
 GPU = produkt("GPU", "ASUS Dual GeForce RTX 4060", "GPU")
 KJOLER = produkt("KJ", "Noctua NH-U12S", "Kjøler", socket_type="LGA1700, AM5")
 
@@ -77,20 +76,21 @@ def test_ukjent_er_usikker_ikke_mangler():
     assert titler(huskeliste([R5_5600])) == {"Skjermkort": "usikker"}
 
 
-def test_hele_bygget_minner_om_grunndeler_og_windows():
-    punkter = titler(huskeliste([I3, HK, KAB]))
-    assert punkter == {"Minne": "mangler", "Lagring": "mangler", "Strømforsyning": "mangler", "Windows-lisens": "mangler"}
+def test_ny_pc_minner_om_grunndelene():
+    punkter = titler(huskeliste([I3, HK]))
+    assert punkter == {"Minne": "mangler", "Lagring": "mangler", "Strømforsyning": "mangler"}
 
 
-def test_komplett_bygg_minner_bare_om_windows():
-    assert titler(huskeliste([I3, HK, RAM, SSD, PSU, KAB])) == {"Windows-lisens": "mangler"}
+def test_komplett_bygg_gir_ingen_huskeliste():
+    # No case and no Windows licence: the data has nothing to check them by.
+    assert huskeliste([I3, HK, RAM, SSD, PSU]) == []
 
 
 def test_oppgradering_gir_bare_punkter_aa_sjekke():
-    # A CPU and motherboard for a PC the customer has: no case, PSU, storage or Windows to buy,
-    # and the code cannot know what is in the old PC, so nothing is "mangler".
+    # A CPU and motherboard for a PC the customer has: no PSU or storage to buy, and the code
+    # cannot know what is in the old PC, so nothing is "mangler".
     punkter = huskeliste([I5_KF, HK], ny_pc=False)
-    assert titler(punkter) == {"Kjøler": "usikker", "Skjermkort": "usikker", "Minne": "usikker", "Kabinett": "usikker"}
+    assert titler(punkter) == {"Kjøler": "usikker", "Skjermkort": "usikker", "Minne": "usikker"}
     kjoler = next(p for p in punkter if p.tittel == "Kjøler")
     assert "LGA1700" in kjoler.forklaring and "du har fra før" in kjoler.forklaring
 
@@ -100,17 +100,11 @@ def test_oppgradering_med_bare_prosessor():
     assert huskeliste([I3], ny_pc=False) == []
 
 
-def test_ny_pc_uten_kabinett_minner_ogsaa_om_windows():
-    # The case no longer stands in for "new PC": the customer has said so.
-    assert titler(huskeliste([I3, HK, RAM, SSD, PSU])) == {"Kabinett": "mangler", "Windows-lisens": "mangler"}
-
-
 # ---------- in the answer ----------
 
 KATALOG = [
     {"id": "CPU-KF", "navn": I5_KF.navn, "kategori": "CPU", "pris": 2500, "spesifikasjoner": {"socket_type": "LGA1700"}},
     {"id": "HK", "navn": HK.navn, "kategori": "Hovedkort", "pris": 1800, "spesifikasjoner": {"socket_type": "LGA1700", "form_factor": "ATX"}},
-    {"id": "KAB", "navn": KAB.navn, "kategori": "Kabinett", "pris": 1500, "spesifikasjoner": {"form_factor": "ATX", "case_max_cooler_mm": 170}},
     {"id": "KJ-LAV", "navn": "Noctua NH-U12S", "kategori": "Kjøler", "pris": 700, "spesifikasjoner": {"socket_type": "LGA1700, AM5", "cooler_height_mm": 158}},
     {"id": "KJ-HOY", "navn": "Høy kjøler 180", "kategori": "Kjøler", "pris": 500, "spesifikasjoner": {"socket_type": "LGA1700", "cooler_height_mm": 180}},
     {"id": "KJ-AM4", "navn": "AM4-kjøler", "kategori": "Kjøler", "pris": 300, "spesifikasjoner": {"socket_type": "AM4", "cooler_height_mm": 120}},
@@ -164,7 +158,7 @@ class IngenModell:
 
 def test_panelet_apnes_med_hilsen_og_knapper_og_sjekker_ingenting(klient):
     # The panel used to run the check and the checklist the moment it opened: too much at once.
-    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK")}))
     typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
     assert typer == ["tekst", "forslag"]
     assert "KI-assistent" in blokker(h, "tekst")[0]["tekst"]  # FK8: it says it is an AI from the first message
@@ -179,7 +173,7 @@ def test_tom_handlevogn_apnes_med_hilsen_uten_knapper(klient):
 
 
 def test_sjekkknappen_viser_sjekken_og_tilbyr_huskelisten(klient):
-    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", modell=IngenModell())
     typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
     assert typer == ["kompatibilitet", "tekst", "forslag"]
     assert blokker(h, "forslag")[0]["sporsmal"] == [KNAPP_FOR_KASSEN]
@@ -191,14 +185,14 @@ def test_sjekkknappen_tilbyr_ikke_huskelisten_nar_ingenting_mangler(klient):
 
 
 def test_kasseknappen_spor_om_ny_pc_eller_oppgradering_forst(klient):
-    h = trykk(klient, KNAPP_FOR_KASSEN, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    h = trykk(klient, KNAPP_FOR_KASSEN, "CPU-KF", "HK", modell=IngenModell())
     assert blokker(h, "huskeliste") == []
     assert "ny PC, eller oppgraderer" in blokker(h, "tekst")[0]["tekst"]
     assert blokker(h, "forslag")[0]["sporsmal"] == [KNAPP_NY_PC, KNAPP_OPPGRADERING]
 
 
 def test_oppgraderingsknappen_viser_bare_det_som_maa_sjekkes(klient):
-    h = trykk(klient, KNAPP_OPPGRADERING, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    h = trykk(klient, KNAPP_OPPGRADERING, "CPU-KF", "HK", modell=IngenModell())
     (liste,) = blokker(h, "huskeliste")
     assert {p["alvor"] for p in liste["punkter"]} == {"usikker"}
     assert {p["tittel"] for p in liste["punkter"]} == {"Kjøler", "Skjermkort", "Minne"}  # the case is in the cart
@@ -207,17 +201,17 @@ def test_oppgraderingsknappen_viser_bare_det_som_maa_sjekkes(klient):
 def test_kasseknappen_husker_svaret_fra_tidligere_i_samtalen(klient):
     historikk = [{"rolle": "kunde", "tekst": KNAPP_OPPGRADERING}, {"rolle": "veileder", "tekst": "…"}]
     h = hendelser(klient(IngenModell()).post("/chat", json={
-        "melding": KNAPP_FOR_KASSEN, "kontekst": handlevogn("CPU-KF", "HK", "KAB"), "historikk": historikk}))
+        "melding": KNAPP_FOR_KASSEN, "kontekst": handlevogn("CPU-KF", "HK"), "historikk": historikk}))
     (liste,) = blokker(h, "huskeliste")
     assert "Windows-lisens" not in {p["tittel"] for p in liste["punkter"]}
 
 
 def test_nypcknappen_viser_huskelisten_apen(klient):
-    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK", modell=IngenModell())
     (liste,) = blokker(h, "huskeliste")
     assert liste["tittel"] == "Før kassen"
     assert liste["apen"] is True
-    assert {p["tittel"] for p in liste["punkter"]} == {"Kjøler", "Skjermkort", "Minne", "Lagring", "Strømforsyning", "Windows-lisens"}
+    assert {p["tittel"] for p in liste["punkter"]} == {"Kjøler", "Skjermkort", "Minne", "Lagring", "Strømforsyning"}
 
 
 def test_kasseknappen_uten_pc_bygg_sier_det(klient):
@@ -230,34 +224,34 @@ def test_kundeserviceknappen(klient):
     assert len(blokker(h, "kundeservice")) == 1
 
 
-def test_kjolere_som_passer_sokkel_og_kabinett_foreslas(klient):
-    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK", "KAB")
+def test_kjolere_med_riktig_sokkel_foreslas_billigst_forst(klient):
+    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK")
     kort = [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]]
-    assert kort == ["KJ-LAV"]  # KJ-HOY is too tall for the case, KJ-AM4 has the wrong socket
+    assert kort == ["KJ-HOY", "KJ-LAV"]  # KJ-AM4 has the wrong socket
 
 
 def test_oppfolgingssporsmal_for_delene_som_mangler(klient):
-    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK", "KAB")
+    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK")
     assert blokker(h, "huskeliste")[0]["sporsmal"] == ["Hvilket skjermkort passer?", "Hvilket minne passer med hovedkortet?", "Hvilken SSD passer?"]
 
 
 def test_skrevet_mangler_jeg_noe_spor_som_knappen(klient):
-    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Mangler jeg noe?", "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Mangler jeg noe?", "kontekst": handlevogn("CPU-KF", "HK")}))
     assert blokker(h, "forslag")[0]["sporsmal"] == [KNAPP_NY_PC, KNAPP_OPPGRADERING]
 
 
-@pytest.mark.parametrize("melding, windows", [
+@pytest.mark.parametrize("melding, ny_pc", [
     ("Mangler jeg noe? Jeg bygger en ny PC.", True),
     ("Jeg skal oppgradere den gamle PC-en min, mangler jeg noe?", False),
 ])
-def test_skrevet_mangler_jeg_noe_med_svaret_i_samme_melding(klient, melding, windows):
-    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": melding, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+def test_skrevet_mangler_jeg_noe_med_svaret_i_samme_melding(klient, melding, ny_pc):
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": melding, "kontekst": handlevogn("CPU-KF", "HK")}))
     (liste,) = blokker(h, "huskeliste")
-    assert ("Windows-lisens" in {p["tittel"] for p in liste["punkter"]}) is windows
+    assert ("Lagring" in {p["tittel"] for p in liste["punkter"]}) is ny_pc
 
 
 def test_sporsmal_om_noe_annet_viser_ingen_huskeliste(klient):
-    h = hendelser(klient().post("/chat", json={"melding": "Hva er forskjellen på DDR4 og DDR5?", "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    h = hendelser(klient().post("/chat", json={"melding": "Hva er forskjellen på DDR4 og DDR5?", "kontekst": handlevogn("CPU-KF", "HK")}))
     assert blokker(h, "huskeliste") == []
 
 
@@ -279,7 +273,7 @@ def test_sporsmal_om_passform_viser_ingen_huskeliste_og_modellen_skal_ikke_gjett
     assert "bygger en ny PC eller oppgraderer" in sett[0]
 
 
-def test_luftkjoler_som_kan_sjekkes_foreslas_foran_vannkjoling(klient, tmp_path):
+def test_luftkjolere_foreslas_foran_vannkjoling(klient, tmp_path):
     katalog = KATALOG + [
         {"id": "KJ-VANN", "navn": "Billig 240 vannkjøling", "kategori": "Kjøler", "pris": 100,
          "spesifikasjoner": {"socket_type": "LGA1700", "cooler_type": "vannkjøling"}},
@@ -288,8 +282,9 @@ def test_luftkjoler_som_kan_sjekkes_foreslas_foran_vannkjoling(klient, tmp_path)
     sti.write_text(json.dumps(katalog, ensure_ascii=False), encoding="utf-8")
     k = klient()
     api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog(sti)
-    h = hendelser(k.post("/chat", json={"melding": KNAPP_NY_PC, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
-    assert [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]] == ["KJ-LAV", "KJ-VANN"]
+    h = hendelser(k.post("/chat", json={"melding": KNAPP_NY_PC, "kontekst": handlevogn("CPU-KF", "HK")}))
+    # The water cooler is the cheapest, but a radiator also needs room in the case.
+    assert [k["vare"]["varenr"] for k in blokker(h, "huskeliste")[0]["kort"]] == ["KJ-HOY", "KJ-LAV"]
 
 
 def test_en_vare_i_tittelen(klient):
@@ -304,8 +299,8 @@ def trinn(h) -> list[str]:
 
 
 def test_sjekkknappen_viser_ett_steg_per_sjekk_for_resultatet(klient):
-    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
-    assert trinn(h) == ["Henter delene i handlevogna", "Sjekker prosessor og hovedkort", "Sjekker hovedkort og kabinett"]
+    h = trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", modell=IngenModell())
+    assert trinn(h) == ["Henter delene i handlevogna", "Sjekker prosessor og hovedkort"]
     typer = [e["type"] if e["type"] != "blokk" else e["blokk"]["type"] for e in h]
     assert typer.index("kompatibilitet") > max(i for i, t in enumerate(typer) if t == "trinn")
 
@@ -315,17 +310,16 @@ def test_oppgradering_viser_sine_egne_steg(klient):
     assert trinn(h) == [
         "Ser om prosessoren har kjøler",
         "Ser om prosessoren har innebygd grafikk",
-        "Ser hva det nye hovedkortet krever av minne og kabinett",
+        "Ser hva det nye hovedkortet krever av minne",
     ]
 
 
 def test_kasseknappen_viser_stegene_den_gaar_gjennom(klient):
-    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK", "KAB", modell=IngenModell())
+    h = trykk(klient, KNAPP_NY_PC, "CPU-KF", "HK", modell=IngenModell())
     assert trinn(h) == [
         "Ser om prosessoren har kjøler",
         "Ser om prosessoren har innebygd grafikk",
         "Ser etter minne, lagring og strømforsyning",
-        "Ser etter operativsystem",
     ]
 
 
@@ -339,10 +333,20 @@ def test_stegene_kommer_med_pause_og_aldri_mer_enn_tre_sekunder_i_alt(klient, mo
 
     monkeypatch.setattr(agent, "SJEKK_PAUSE_S", 0.45)
     monkeypatch.setattr(agent.asyncio, "sleep", sov)
-    trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
-    assert pauser == [0.45, 0.45, 0.45]
+    trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", modell=IngenModell())
+    assert pauser == [0.45, 0.45]
 
     pauser.clear()
-    monkeypatch.setattr(agent, "SJEKK_MAKS_S", 0.9)
-    trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", "KAB", modell=IngenModell())
-    assert sum(pauser) <= 0.9 + 1e-9
+    monkeypatch.setattr(agent, "SJEKK_MAKS_S", 0.6)
+    trykk(klient, KNAPP_SJEKK_HANDLEVOGN, "CPU-KF", "HK", modell=IngenModell())
+    assert sum(pauser) <= 0.6 + 1e-9
+
+
+def test_kabinett_lastes_ikke_inn(tmp_path):
+    # The scraped cases have no measurements to check them by, so the catalogue leaves them out.
+    sti = tmp_path / "med_kabinett.json"
+    sti.write_text(json.dumps(KATALOG + [{"id": "KAB", "navn": "NZXT H5 Elite", "kategori": "Kabinett", "pris": 1500}],
+                              ensure_ascii=False), encoding="utf-8")
+    katalog = JsonKatalog(sti)
+    assert katalog.hent("KAB") is None
+    assert katalog.sok(tekst="NZXT H5 Elite") == []

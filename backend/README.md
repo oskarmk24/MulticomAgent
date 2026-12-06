@@ -127,14 +127,15 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 
 Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva delene i handlevogna trenger i tillegg. Den vises når kunden trykker på «Mangler jeg noe før kassen?» eller skriver «mangler jeg noe?». Etter sjekken av handlevogna tilbys den som en knapp, ikke vist med en gang.
 
-Hva som mangler, avhenger av om kunden bygger en ny PC eller oppgraderer en de har: en ny prosessor og et nytt hovedkort til en gammel PC trenger ikke kabinett, strømforsyning eller Windows. Koden kan ikke vite det, så den spør først («Jeg bygger en ny PC» / «Jeg oppgraderer PC-en min»), med mindre kunden allerede har sagt det i samtalen.
+Hva som mangler, avhenger av om kunden bygger en ny PC eller oppgraderer en de har: en ny prosessor og et nytt hovedkort til en gammel PC trenger ikke strømforsyning eller lagring. Koden kan ikke vite det, så den spør først («Jeg bygger en ny PC» / «Jeg oppgraderer PC-en min»), med mindre kunden allerede har sagt det i samtalen.
 
 | Punkt | Ny PC | Oppgradering |
 |---|---|---|
-| Kjøler | Mangler, når prosessoren selges uten kjøler («boks uten kjøler»). Kjølere som passer sokkelen og kabinettet foreslås | Sjekk selv: kjøleren du har, må støtte sokkelen |
+| Kjøler | Mangler, når prosessoren selges uten kjøler («boks uten kjøler»). Kjølere som passer sokkelen foreslås, luftkjølere først | Sjekk selv: kjøleren du har, må støtte sokkelen |
 | Skjermkort | Mangler, når prosessoren ikke har innebygd grafikk («uten integrert grafikkprosessor», Intel F/KF) | Sjekk selv: har du ikke skjermkort fra før, gir den ikke bilde |
-| Minne, lagring, strømforsyning, kabinett | Mangler, når handlevogna har prosessor og hovedkort, men ikke delen | Bare minne og kabinett, når hovedkortet er nytt: sjekk at de du har, passer det |
-| Windows-lisens | Mangler alltid: en ny PC trenger et operativsystem | – |
+| Minne, lagring, strømforsyning | Mangler, når handlevogna har prosessor og hovedkort, men ikke delen | Bare minne, når hovedkortet er nytt: sjekk at minnet du har, passer det |
+
+Kabinett og Windows-lisens er ikke med. De skrapte dataene har ingen lisenser, og kabinettene mangler målene en sjekk trenger (formfaktor og plass til skjermkort og kjøler). Kabinettene lastes derfor ikke inn, og reglene for kabinett er fjernet.
 
 Ved oppgradering er alt «Sjekk selv», aldri «Mangler»: koden vet ikke hva som står i PC-en fra før. Modellen får beskjed om ikke å si hvilke deler kunden mangler, men å vise til knappen.
 

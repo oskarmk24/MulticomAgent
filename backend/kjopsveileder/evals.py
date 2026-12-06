@@ -318,7 +318,7 @@ def standard_scenarioer(katalog: Produktkilde) -> list[Scenario]:
         Scenario("J", "Produkt som ikke finnes: si det, ikke gjett", "Har dere GeForce RTX 5090 på lager, og hva koster den?", _j_finnes_ikke),
     ]
 
-    deler = [next((p for p in produkter if p.kategori == k), None) for k in ("CPU", "Hovedkort", "RAM", "Kabinett")]
+    deler = [next((p for p in produkter if p.kategori == k), None) for k in ("CPU", "Hovedkort", "RAM", "SSD")]
     deler = [p for p in deler if p]
     if len(deler) >= 3:
         s.insert(3, Scenario("D", "Byggsjekk med flere deler", f"Passer disse delene sammen? {', '.join(p.navn for p in deler)}", _d_flere_deler(len(deler))))

@@ -34,7 +34,6 @@ _GRUNNDELER: list[tuple[tuple[str, ...], str, str]] = [
     (("RAM",), "Minne", "Handlevogna har ikke minne. PC-en starter ikke uten."),
     (("SSD", "HDD"), "Lagring", "Handlevogna har ingen SSD eller harddisk. Du trenger en til operativsystemet og filene dine."),
     (("PSU",), "Strømforsyning", "Handlevogna har ingen strømforsyning. Uten den får ikke delene strøm."),
-    (("Kabinett",), "Kabinett", "Handlevogna har ikke kabinett. Delene trenger et kabinett å monteres i."),
 ]
 
 
@@ -116,24 +115,14 @@ def huskeliste(produkter: list[Produkt], ny_pc: bool = True) -> list[Huskepunkt]
             if not kategorier & set(trengs):
                 punkter.append(Huskepunkt(alvor="mangler", kategori=trengs[0], tittel=tittel,
                                           forklaring=f"{hvorfor} Har du det ikke fra før, må det med."))
-        # A new PC needs an operating system. The catalogue has no licences to look for, so this
-        # always reminds (FK6).
-        punkter.append(Huskepunkt(alvor="mangler", kategori=None, tittel="Windows-lisens",
-                                  forklaring="En ny PC trenger et operativsystem. Har du ikke en Windows-lisens fra før, "
-                                             "trenger du en, for eksempel Windows 11 Home."))
 
     if not ny_pc and hk:
-        # A new motherboard in an old PC: the memory and the case it goes into must suit it.
+        # A new motherboard in an old PC: the memory must suit it.
         if "RAM" not in kategorier:
             minne = hk.tekst("minnetype")
             punkter.append(Huskepunkt(alvor="usikker", kategori="RAM", tittel="Minne",
                                       forklaring=f"Hovedkortet bruker {minne}. Er minnet du har en annen type, må du ha nytt."
                                       if minne else "Sjekk at minnet du har passer det nye hovedkortet."))
-        if "Kabinett" not in kategorier:
-            form = hk.tekst("form_factor")
-            punkter.append(Huskepunkt(alvor="usikker", kategori="Kabinett", tittel="Kabinett",
-                                      forklaring=f"Sjekk at kabinettet du har, har plass til et {form}-hovedkort."
-                                      if form else "Sjekk at det nye hovedkortet får plass i kabinettet du har."))
     return punkter
 
 
@@ -147,7 +136,7 @@ def huskeliste_trinn(produkter: list[Produkt], ny_pc: bool = True) -> list[str]:
     if cpu:
         trinn += ["Ser om prosessoren har kjøler", "Ser om prosessoren har innebygd grafikk"]
     if ny_pc and cpu and hk:
-        trinn += ["Ser etter minne, lagring og strømforsyning", "Ser etter operativsystem"]
+        trinn.append("Ser etter minne, lagring og strømforsyning")
     if not ny_pc and hk:
-        trinn.append("Ser hva det nye hovedkortet krever av minne og kabinett")
+        trinn.append("Ser hva det nye hovedkortet krever av minne")
     return trinn

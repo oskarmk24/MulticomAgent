@@ -14,9 +14,9 @@ import os
 import re
 from typing import AsyncIterator, Callable, Optional
 
-from .katalog import Produkt, Produktkilde, navneord
+from .katalog import KATEGORIER, Produkt, Produktkilde, navneord
 from .for_kassen import huskeliste, huskeliste_trinn, kjoler_medfolger
-from .kompatibilitet import Resultat, kjoler_og_kabinett, kortnavn, sjekk_bygg
+from .kompatibilitet import Resultat, kortnavn, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
     ChatForesporsel,
@@ -40,7 +40,6 @@ MAKS_RUNDER = 6
 MAKS_PRODUKTKORT = 3
 MAKS_FUNNET_KORT = 5  # cards shown for the model when it searched but showed nothing (one per part)
 
-KATEGORIER = ["CPU", "Hovedkort", "RAM", "GPU", "PSU", "Kabinett", "Kjøler", "SSD", "HDD"]
 
 ONSKER_MENNESKE = re.compile(
     r"(snakke|prate|chatte)\s+med\s+(et\s+|en\s+)?(menneske|person|ekte|noen|kundeservice|selger)|ekte\s+person|menneskelig\s+hjelp",
@@ -204,7 +203,7 @@ def _sjekkens_trinn(res: Resultat) -> list[str]:
 
 
 # "Mangler jeg noe?" depends on whether the customer builds a new PC or upgrades one: a new
-# motherboard and CPU for an old PC need no case, power supply or Windows. The code cannot tell,
+# motherboard and CPU for an old PC need no power supply or storage. The code cannot tell,
 # so it asks, unless the customer already said so in the conversation.
 KNAPP_NY_PC = "Jeg bygger en ny PC"
 KNAPP_OPPGRADERING = "Jeg oppgraderer PC-en min"
@@ -251,7 +250,6 @@ FORSLAG_FOR_MANGLER = {
     "RAM": "Hvilket minne passer med hovedkortet?",
     "SSD": "Hvilken SSD passer?",
     "PSU": "Hvilken strømforsyning trenger jeg?",
-    "Kabinett": "Hvilket kabinett passer?",
 }
 
 
@@ -267,19 +265,12 @@ def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", a
     vist.huskeliste_vist = True
     kort: list[ProduktkortBlokk] = []
     cpu = next((p for p in produkter if p.kategori == "CPU"), None)
-    kabinett = next((p for p in produkter if p.kategori == "Kabinett"), None)
     if cpu and any(pk.kategori == "Kjøler" and kjoler_medfolger(cpu) is False for pk in punkter) and cpu.tekst("socket_type"):
         sokkel = cpu.tekst("socket_type")
-        # Coolers the rules can confirm come first: those that fit the case by height, then air
-        # coolers, whose fit needs less data than a radiator's, then the cheapest.
-        def rang(k: Produkt) -> tuple[int, int, float]:
-            usikre = sum(pk.status == "ikke_verifisert" for pk in kjoler_og_kabinett(k, kabinett))
-            return usikre, k.tekst("cooler_type") == "vannkjøling", k.pris
-
+        # Air coolers first, since a radiator also needs room in the case, then the cheapest.
         kjolere = sorted(
-            (k for k in katalog.sok(kategori="Kjøler", sokkel=sokkel, antall=20)
-             if k.id not in vist.kort and not any(pk.status == "feil" for pk in kjoler_og_kabinett(k, kabinett))),
-            key=rang,
+            (k for k in katalog.sok(kategori="Kjøler", sokkel=sokkel, antall=20) if k.id not in vist.kort),
+            key=lambda k: (k.tekst("cooler_type") == "vannkjøling", k.pris),
         )[:2]
         vist.kort.update(k.id for k in kjolere)
         kort = [ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Kjøler som støtter {sokkel}") for k in kjolere]
@@ -680,7 +671,7 @@ class Setningsfilter:
         return self._slipp(rest) if rest.strip() else rest
 
 
-_DELER = (r"(?:prosessor|cpu|hovedkort|kort|minne|ram|kabinett|kjøler|strømforsyning|psu|skjermkort|grafikkort|gpu|ssd"
+_DELER = (r"(?:prosessor|cpu|hovedkort|kort|minne|ram|kjøler|strømforsyning|psu|skjermkort|grafikkort|gpu|ssd"
            r"|disk|del|sokkel|handlevogn|komponent|maskin|pc|bygg|oppsett)\w*")
 # A sentence that says parts fit together. "passer" also means suits ("passer budsjettet",
 # "passer til gaming"), so only fit with a part, "sammen", or a bare "de passer" counts.

@@ -551,55 +551,6 @@
     "url": "https://example.invalid/eval/MC-PSU-003"
   },
   {
-    "id": "MC-CASE-001",
-    "navn": "Fractal Design North - midi tower - ATX",
-    "kategori": "Kabinett",
-    "pris": 1590,
-    "spesifikasjoner": {
-      "form_factor": "ATX",
-      "case_max_gpu_mm": 355,
-      "case_max_cooler_mm": 170,
-      "lagerstatus": "På lager",
-      "har_spesifikasjoner": true,
-      "mangler": [],
-      "data_hentet": "2026-11-20"
-    },
-    "url": "https://example.invalid/eval/MC-CASE-001"
-  },
-  {
-    "id": "MC-CASE-002",
-    "navn": "NZXT H5 Flow - midi tower - ATX",
-    "kategori": "Kabinett",
-    "pris": 1090,
-    "spesifikasjoner": {
-      "lagerstatus": "På lager",
-      "har_spesifikasjoner": false,
-      "mangler": [
-        "form_factor",
-        "case_max_gpu_mm",
-        "case_max_cooler_mm"
-      ],
-      "data_hentet": "2026-11-20"
-    },
-    "url": "https://example.invalid/eval/MC-CASE-002"
-  },
-  {
-    "id": "MC-CASE-003",
-    "navn": "Cooler Master MasterBox Q300L - mini tower - micro-ATX",
-    "kategori": "Kabinett",
-    "pris": 690,
-    "spesifikasjoner": {
-      "form_factor": "Micro-ATX",
-      "case_max_gpu_mm": 360,
-      "case_max_cooler_mm": 159,
-      "lagerstatus": "På lager",
-      "har_spesifikasjoner": true,
-      "mangler": [],
-      "data_hentet": "2026-11-20"
-    },
-    "url": "https://example.invalid/eval/MC-CASE-003"
-  },
-  {
     "id": "MC-COOL-001",
     "navn": "Noctua NH-D15 chromax.black",
     "kategori": "Kjøler",

@@ -15,8 +15,6 @@ from .kontrakt import Kontrollpunkt, Status
 # Assumed draw of everything except CPU and GPU, when a PSU can only be compared with the CPU.
 RESTEN_AV_MASKINEN_W = 150
 
-_FORMFAKTOR_RANG = {"MINI-ITX": 1, "MICRO-ATX": 2, "ATX": 3, "E-ATX": 4}
-
 
 @dataclass
 class Resultat:
@@ -57,20 +55,6 @@ def _sokler(p: Produkt) -> list[str]:
 
 def _minnetyper(p: Produkt) -> set[str]:
     return {m.strip().upper() for m in p.tekst("minnetype").split(",") if m.strip()}
-
-
-def _formfaktorer(tekst: str) -> list[str]:
-    rest, funnet = tekst or "", []
-    for navn, monster in [
-        ("E-ATX", r"\b(?:E-?ATX|utvidet\s+ATX)\b"),
-        ("MICRO-ATX", r"\b(?:micro-?ATX|mATX|µATX)\b"),
-        ("MINI-ITX", r"\bmini-?ITX\b"),
-        ("ATX", r"(?<![\w-])ATX\b"),
-    ]:
-        if re.search(monster, rest, re.I):
-            funnet.append(navn)
-            rest = re.sub(monster, " ", rest, flags=re.I)
-    return funnet
 
 
 def cpu_og_hovedkort(cpu: Produkt, hk: Produkt) -> list[Kontrollpunkt]:
@@ -123,44 +107,6 @@ def kjoler_og_sokkel(kjoler: Produkt, mal: Produkt) -> list[Kontrollpunkt]:
     return [_punkt("feil", t, f"Kjøleren støtter ikke sokkel {mal.tekst('socket_type')}.")]
 
 
-def kjoler_og_kabinett(kjoler: Produkt, kabinett: Optional[Produkt]) -> list[Kontrollpunkt]:
-    if kjoler.tekst("cooler_type") == "vannkjøling":
-        if kabinett is None:
-            return []
-        return [_punkt("ikke_verifisert", "Plass til radiatoren", "Vi har ikke data om hvilke radiatorstørrelser kabinettet støtter. Sjekk hos produsenten.")]
-    hoyde = kjoler.tall("cooler_height_mm")
-    if kabinett is None:
-        if hoyde is None:
-            return [_punkt("ikke_verifisert", "Kjølerhøyde", "Produsenten har ikke oppgitt høyden på kjøleren, så vi kan ikke si om den får plass i et kabinett.")]
-        return []
-    maks = kabinett.tall("case_max_cooler_mm")
-    if hoyde is None or maks is None:
-        return [_mangler("Kjølerhøyde og kabinett", *(p for p, v in ((kjoler, hoyde), (kabinett, maks)) if v is None))]
-    if hoyde <= maks:
-        return [_punkt("ok", "Kjølerhøyde og kabinett", f"Kjøleren er {hoyde:g} mm, og kabinettet har plass til {maks:g} mm.")]
-    return [_punkt("feil", "Kjølerhøyde og kabinett", f"Kjøleren er {hoyde:g} mm, men kabinettet har bare plass til {maks:g} mm.")]
-
-
-def hovedkort_og_kabinett(hk: Produkt, kabinett: Produkt) -> list[Kontrollpunkt]:
-    t = "Hovedkort og kabinett"
-    a, b = _formfaktorer(hk.tekst("form_factor")), _formfaktorer(kabinett.tekst("form_factor"))
-    if not a or not b:
-        return [_mangler(t, *(p for p, s in ((hk, a), (kabinett, b)) if not s))]
-    if a[0] in b or _FORMFAKTOR_RANG.get(a[0], 99) <= max(_FORMFAKTOR_RANG.get(f, 0) for f in b):
-        return [_punkt("ok", t, f"Et {a[0]}-hovedkort får plass i kabinettet.")]
-    return [_punkt("feil", t, f"Hovedkortet er {a[0]}, men kabinettet har bare plass til {', '.join(b)}.")]
-
-
-def skjermkort_og_kabinett(gpu: Produkt, kabinett: Produkt) -> list[Kontrollpunkt]:
-    t = "Skjermkort og kabinett"
-    lengde, maks = gpu.tall("length_mm"), kabinett.tall("case_max_gpu_mm")
-    if lengde is None or maks is None:
-        return [_mangler(t, *(p for p, v in ((gpu, lengde), (kabinett, maks)) if v is None))]
-    if lengde <= maks:
-        return [_punkt("ok", t, f"Skjermkortet er {lengde:g} mm, og kabinettet har plass til {maks:g} mm.")]
-    return [_punkt("feil", t, f"Skjermkortet er {lengde:g} mm, men kabinettet har bare plass til {maks:g} mm.")]
-
-
 def stromforsyning(psu: Produkt, gpu: Optional[Produkt], cpu: Optional[Produkt]) -> list[Kontrollpunkt]:
     t = "Strømforsyning"
     watt = psu.tall("watt")
@@ -204,7 +150,7 @@ def _regler(d: dict[str, Produkt]) -> list[Regelpunkt]:
         ut.extend((kategorier, pk) for pk in punkter)
 
     cpu, hk, ram = d.get("CPU"), d.get("Hovedkort"), d.get("RAM")
-    gpu, psu, kab = d.get("GPU"), d.get("PSU"), d.get("Kabinett")
+    gpu, psu = d.get("GPU"), d.get("PSU")
     kjoler, ssd = d.get("Kjøler"), d.get("SSD")
 
     if cpu and hk:
@@ -215,12 +161,6 @@ def _regler(d: dict[str, Produkt]) -> list[Regelpunkt]:
         legg({"RAM", "CPU"}, minne_og_cpu(ram, cpu))
     if kjoler and (cpu or hk):
         legg({"Kjøler", "CPU" if cpu else "Hovedkort"}, kjoler_og_sokkel(kjoler, cpu or hk))  # type: ignore[arg-type]
-    if kjoler:
-        legg({"Kjøler", "Kabinett"} if kab else {"Kjøler"}, kjoler_og_kabinett(kjoler, kab))
-    if hk and kab:
-        legg({"Hovedkort", "Kabinett"}, hovedkort_og_kabinett(hk, kab))
-    if gpu and kab:
-        legg({"GPU", "Kabinett"}, skjermkort_og_kabinett(gpu, kab))
     if psu and (gpu or cpu):
         legg({"PSU", "GPU" if gpu else "CPU"}, stromforsyning(psu, gpu, cpu))
     if ssd and hk:

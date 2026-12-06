@@ -33,7 +33,9 @@ function katalog(): Plugin {
         const sti = fil();
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         res.setHeader("Cache-Control", "no-store");
-        res.end(JSON.stringify({ kilde: sti.split("/").pop(), produkter: JSON.parse(readFileSync(sti, "utf-8")) }));
+        // Cases are left out, as in the backend: the data has no measurements to check them by.
+        const produkter = JSON.parse(readFileSync(sti, "utf-8")).filter((p: { kategori: string }) => p.kategori !== "Kabinett");
+        res.end(JSON.stringify({ kilde: sti.split("/").pop(), produkter }));
       });
     },
   };
