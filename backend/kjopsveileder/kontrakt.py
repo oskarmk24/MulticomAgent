@@ -33,6 +33,9 @@ class ProduktkortBlokk(BaseModel):
     type: Literal["produktkort"] = "produktkort"
     vare: Vare
     begrunnelse: Optional[str] = None
+    # The item number of a part in the cart this one would replace (a motherboard with the right
+    # socket for one that does not fit). The widget then offers "Bytt ut" instead of "Legg i handlevogn".
+    erstatter: Optional[str] = None
 
 
 class KompatibilitetBlokk(BaseModel):

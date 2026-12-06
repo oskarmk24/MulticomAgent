@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Blokk, Huskepunkt, Kontrollpunkt, Vare, VertConfig } from "../typer";
 
 export const kroner = (n: number) => `${n.toLocaleString("nb-NO").replace(/ /g, " ")},-`;
@@ -13,18 +13,58 @@ export function Tekst({ tekst }: { tekst: string }) {
   );
 }
 
-export function Produktkort({ vare, begrunnelse, config }: { vare: Vare; begrunnelse?: string; config: VertConfig }) {
+/** Sent when a card has replaced a part, so the other cards offered for the same part stop offering it. */
+const BYTTET = "mc-veileder-byttet";
+
+/** The cart button the backend answers in code (KNAPP_SJEKK_HANDLEVOGN in backend/kjopsveileder/agent.py). */
+export const SJEKK_HANDLEVOGNA = "Sjekk at delene passer sammen";
+
+export function Produktkort({
+  vare,
+  begrunnelse,
+  erstatter,
+  config,
+  sporOm,
+}: {
+  vare: Vare;
+  begrunnelse?: string;
+  erstatter?: string;
+  config: VertConfig;
+  /** Given, a swapped card offers to check the cart again. */
+  sporOm?: (s: string) => void;
+}) {
   const [lagtTil, settLagtTil] = useState<"nei" | "jobber" | "ja" | "feil">("nei");
+  const [alleredeByttet, settAlleredeByttet] = useState(false);
+  // "Bytt ut" when this part would replace one in the cart and the shop lets the widget take items out.
+  const bytter = Boolean(erstatter && config.fjernFraHandlevogn && !alleredeByttet);
+
+  useEffect(() => {
+    if (!erstatter) return;
+    const vedBytte = (e: Event) => {
+      const d = (e as CustomEvent<{ erstatter: string; varenr: string }>).detail;
+      if (d.erstatter === erstatter && d.varenr !== vare.varenr) settAlleredeByttet(true);
+    };
+    window.addEventListener(BYTTET, vedBytte);
+    return () => window.removeEventListener(BYTTET, vedBytte);
+  }, [erstatter, vare.varenr]);
+
   const leggTil = async () => {
     if (!config.leggIHandlevogn) return;
     settLagtTil("jobber");
     try {
+      // Add first, then remove: if adding fails, the customer still has the old part.
       await config.leggIHandlevogn(vare.varenr);
+      if (bytter && erstatter) {
+        await config.fjernFraHandlevogn!(erstatter);
+        window.dispatchEvent(new CustomEvent(BYTTET, { detail: { erstatter, varenr: vare.varenr } }));
+      }
       settLagtTil("ja");
     } catch {
       settLagtTil("feil");
     }
   };
+  const knappetekst =
+    lagtTil === "ja" ? (bytter ? "Byttet ut ✓" : "Lagt i handlevogn ✓") : lagtTil === "feil" ? "Prøv igjen" : bytter ? "Bytt ut" : "Legg i handlevogn";
   return (
     <article class="produktkort">
       <div class="produktkort-bilde" aria-hidden="true">
@@ -39,10 +79,13 @@ export function Produktkort({ vare, begrunnelse, config }: { vare: Vare; begrunn
         </div>
         {config.leggIHandlevogn ? (
           <button class="knapp knapp-lime knapp-liten" onClick={leggTil} disabled={lagtTil === "jobber" || lagtTil === "ja"}>
-            {lagtTil === "ja" ? "Lagt i handlevogn ✓" : lagtTil === "feil" ? "Prøv igjen" : "Legg i handlevogn"}
+            {knappetekst}
           </button>
         ) : (
           <a class="knapp knapp-lime knapp-liten" href={vare.url} target="_top">Se produktet</a>
+        )}
+        {bytter && lagtTil === "ja" && sporOm && (
+          <button class="lenkeknapp" onClick={() => sporOm(SJEKK_HANDLEVOGNA)}>Sjekk handlevogna på nytt</button>
         )}
       </div>
     </article>
@@ -200,7 +243,7 @@ export function BlokkVisning({
     case "tekst":
       return <Tekst tekst={blokk.tekst} />;
     case "produktkort":
-      return <Produktkort vare={blokk.vare} begrunnelse={blokk.begrunnelse} config={config} />;
+      return <Produktkort vare={blokk.vare} begrunnelse={blokk.begrunnelse} erstatter={blokk.erstatter} config={config} sporOm={sporOm} />;
     case "kompatibilitet":
       return <Kompatibilitet tittel={blokk.tittel} punkter={blokk.punkter} />;
     case "huskeliste":

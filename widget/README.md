@@ -32,6 +32,7 @@ Produktene kommer fra samme fil som backend leser, servert av Vite på `/demo/ka
    window.MulticomVeilederConfig = {
      hentHandlevogn: () => [{ varenr, navn, pris }],   // det som ligger i handlevogna
      leggIHandlevogn: async (varenr) => { /* Multicoms egen handlevogn */ },
+     fjernFraHandlevogn: async (varenr) => { /* gir «Bytt ut» når en del ikke passer */ },
      api: "https://<vår-tjeneste>",                      // backend; uten denne kan panelet ikke svare
    };
    ```

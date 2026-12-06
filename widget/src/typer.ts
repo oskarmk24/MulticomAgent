@@ -29,7 +29,8 @@ export type Huskepunkt = {
 
 export type Blokk =
   | { type: "tekst"; tekst: string }
-  | { type: "produktkort"; vare: Vare; begrunnelse?: string }
+  /** `erstatter`: the item number of a part in the cart this one would replace ("Bytt ut"). */
+  | { type: "produktkort"; vare: Vare; begrunnelse?: string; erstatter?: string }
   | { type: "kompatibilitet"; tittel: string; punkter: Kontrollpunkt[] }
   | {
       type: "huskeliste";
@@ -71,6 +72,9 @@ export type VertConfig = {
   hentHandlevogn?: () => Vare[] | Promise<Vare[]>;
   /** Puts an item in the shop's own cart. Without it, product cards link to the product page. */
   leggIHandlevogn?: (varenr: string) => void | Promise<void>;
+  /** Takes an item out of the shop's cart. With it, a part that fits can replace one that does not
+   *  ("Bytt ut"); without it, such cards offer "Legg i handlevogn" like any other. */
+  fjernFraHandlevogn?: (varenr: string) => void | Promise<void>;
   /** Base URL of the backend. Without it the widget cannot answer. */
   api?: string;
 };

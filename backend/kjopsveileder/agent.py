@@ -178,7 +178,7 @@ def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
     hendelser: list[Hendelse] = [TrinnHendelse(tekst="Henter delene i handlevogna")]
     hendelser += [TrinnHendelse(tekst=t) for t in _sjekkens_trinn(res)]
     hendelser.append(BlokkHendelse(blokk=kompatibilitet_blokk(res)))
-    alternativer, _ = _riktig_sokkel(res, katalog, Vist())
+    alternativer, _ = _riktig_sokkel(res, katalog, Vist(handlevogn={p.id for p in produkter}))
     hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
     # What the build lacks is one tap away, not shown on top of the check.
     if huskeliste(produkter):
@@ -304,6 +304,7 @@ class Vist:
     ingen_regel: bool = False  # a check was asked for, but no rule links the parts
     sokkelsok: bool = False  # a search filtered on socket or memory type, so its hits fit on that
     dom_vist: bool = False  # the code itself has said in text that something does not fit
+    handlevogn: set[str] = field(default_factory=set)  # item numbers in the cart, which a card may replace
     huskeliste_vist: bool = False  # the checklist before checkout is shown
 
 
@@ -319,9 +320,16 @@ def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[li
         return [], ""
     vist.kort.update(p.id for p in alternativer)
     vist.dom_vist = True
-    hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=f"**{hk.navn}** passer ikke med prosessoren. Disse hovedkortene har riktig sokkel:"))]
+    # The board in the cart is the one to swap, so the cards offer to replace it, not to add a second.
+    erstatter = hk.id if hk.id in vist.handlevogn else None
+    tekst = f"**{hk.navn}** passer ikke med prosessoren. " + (
+        "Bytt det ut med et hovedkort med riktig sokkel:" if erstatter else "Disse hovedkortene har riktig sokkel:"
+    )
+    hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=tekst))]
     hendelser += [
-        BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}"))
+        BlokkHendelse(blokk=ProduktkortBlokk(
+            vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}", erstatter=erstatter,
+        ))
         for p in alternativer
     ]
     til_modellen = f" Kunden har allerede fått vist hovedkort med riktig sokkel: {', '.join(p.navn for p in alternativer)}. Ikke vis dem på nytt."
@@ -878,7 +886,7 @@ async def svar(
 
     kontekst_tekst = _kontekst_tekst(f.kontekst, katalog)
     meldinger = _historikk(f)
-    vist = Vist()
+    vist = Vist(handlevogn={p.id for v in f.kontekst.handlevogn if (p := katalog.hent(v.varenr, v.navn))})
     noe_vist = False
     all_tekst = ""
 

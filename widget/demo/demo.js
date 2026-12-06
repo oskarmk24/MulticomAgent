@@ -64,6 +64,7 @@ try { api = sessionStorage.getItem(API_NOKKEL) || STANDARD_API; } catch { /* dem
 window.MulticomVeilederConfig = {
   hentHandlevogn: () => handlevogn.varer(),
   leggIHandlevogn: async (varenr) => handlevogn.leggTil(varenr),
+  fjernFraHandlevogn: async (varenr) => handlevogn.fjern(varenr),
   api,
 };
 

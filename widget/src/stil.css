@@ -170,3 +170,7 @@ button, textarea { font: inherit; color: inherit; }
 @keyframes punkt-inn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .kompatibilitet .punkt { animation: punkt-inn .28s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .kompatibilitet .punkt { animation: none; } }
+
+/* A quiet text button, e.g. "Sjekk handlevogna på nytt" under a card that replaced a part. */
+.lenkeknapp { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--mc-lime); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.lenkeknapp:focus-visible { outline: 2px solid var(--mc-lime); outline-offset: 2px; border-radius: 2px; }

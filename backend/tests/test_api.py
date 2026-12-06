@@ -466,3 +466,25 @@ def test_passer_om_budsjett_og_bruk_vises_uten_sjekk(klient):
     tekst = "Jeg har funnet tre prosessorer som passer godt inn i prisklassen."
     h = hendelser(klient(SkriptetModell([[tekst, Tur(tekst, [])]])).post("/chat", json={"melding": "Hva får jeg for 3000 kr?"}))
     assert tekst in synlig_tekst(h)
+
+
+# ---------- "Bytt ut": a part that fits replaces the one in the cart that does not ----------
+
+def test_hovedkort_som_passer_tilbys_som_erstatning_for_det_i_handlevogna(klient):
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001")]}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Sjekk at delene passer sammen", "kontekst": kontekst}))
+    kort = [e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort"]
+    assert kort and all(k["erstatter"] == "MC-MB-001" for k in kort)
+    assert any("Bytt det ut" in e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+
+
+def test_hovedkort_som_ikke_ligger_i_handlevogna_erstattes_ikke(klient):
+    # The customer asks about a board on its own: there is nothing in the cart to swap.
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "MC-MB-001"]})])],
+        ["Se over.", Tur("Se over.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))
+    kort = [e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort"]
+    assert kort and all("erstatter" not in k for k in kort)
+    assert any("Disse hovedkortene har riktig sokkel" in e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
