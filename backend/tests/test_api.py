@@ -292,3 +292,83 @@ def test_tekstsok_uten_navnetreff_gir_ikke_produktkort(klient):
     ])
     h = hendelser(klient(modell).post("/chat", json={"melding": "Hva mangler?"}))
     assert produktkort(h) == []
+
+
+# ---------- the products the question is about (user test, finding 3) ----------
+
+def sjekkene(h: list[dict]) -> list[dict]:
+    return [e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "kompatibilitet"]
+
+
+def test_sporsmal_om_andre_produkter_sjekker_dem_og_ikke_handlevogna(klient):
+    # The cart holds parts that fit; the question is about two others. The old flow checked the cart and showed "passer".
+    modell = SkriptetModell([["Ja, se sjekken.", Tur("Ja, se sjekken.", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-008")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer Ryzen 7 7800X3D med ASUS TUF GAMING B650-PLUS?", "kontekst": kontekst}))
+
+    [sjekk] = sjekkene(h)
+    assert sjekk["tittel"] == "2 varer sjekket: AMD Ryzen 7 7800X3D og ASUS TUF GAMING B650-PLUS"
+    assert next(p for p in sjekk["punkter"] if p["tittel"] == "Prosessor og hovedkort")["status"] == "ok"
+    assert "MC-CPU-002" in modell.kall[0]["system"] and "produktene kunden spurte om" in modell.kall[0]["system"]
+
+
+def test_produkt_som_ikke_finnes_gir_ingen_sjekk_og_ingen_modell(klient):
+    # Test person 3 asked about an "i7 4900"; the search gave the i9-14900K and the answer was "passer".
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-002"), vare("MC-MB-001")]}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Passer i7 4900 med hovedkortet mitt?", "kontekst": kontekst}))
+
+    assert sjekkene(h) == []
+    tekst = next(e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+    assert "finner ikke «i7 4900»" in tekst and "ikke sjekket" in tekst
+    assert "passer." not in tekst.lower().replace("om den passer", "")
+    kort = produktkort(h)
+    assert "MC-CPU-008" in kort  # the nearest hit is offered as a question, not checked
+    assert not set(kort) & {"MC-CPU-002", "MC-MB-001"}
+    assert h[-1] == {"type": "ferdig"}
+
+
+def test_to_produkter_som_ikke_finnes_med_full_handlevogn(klient):
+    # Test person 2: an AMD CPU and an Intel board, neither in the data, and the cart check said "passer".
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-008")]}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Passer Ryzen 5 5600X med ROG Strix Z690?", "kontekst": kontekst}))
+
+    assert sjekkene(h) == []
+    tekst = next(e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+    assert "«Ryzen 5 5600X» og «ROG Strix Z690»" in tekst
+
+
+def test_ett_nevnt_produkt_sjekkes_mot_handlevogna_i_stedet_for_delen_det_erstatter(klient):
+    modell = SkriptetModell([["Ja.", Tur("Ja.", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer Ryzen 7 7800X3D med hovedkortet mitt?", "kontekst": kontekst}))
+
+    [sjekk] = sjekkene(h)
+    assert sjekk["tittel"] == "2 varer sjekket: AMD Ryzen 7 7800X3D og ASUS TUF GAMING B650-PLUS"
+    assert next(p for p in sjekk["punkter"] if p["tittel"] == "Prosessor og hovedkort")["status"] == "ok"
+
+
+def test_flertydig_navn_sjekker_ingenting_og_modellen_spor(klient):
+    modell = SkriptetModell([["Hvilken Z790 mener du?", Tur("Hvilken Z790 mener du?", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-002"), vare("MC-MB-001")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer Z790 med i9-14900K?", "kontekst": kontekst}))
+
+    assert sjekkene(h) == []
+    assert "«Z790» passer med 2 produkter" in modell.kall[0]["system"]
+    assert blokktyper(h) == []
+
+
+def test_flertydig_navn_og_pastand_uten_sjekk_far_en_merknad(klient):
+    modell = SkriptetModell([["Ja, den passer fint.", Tur("Ja, den passer fint.", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-002"), vare("MC-MB-001")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer Z790 med i9-14900K?", "kontekst": kontekst}))
+
+    assert sjekkene(h) == []
+    assert any("Ingenting er sjekket" in e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+
+
+def test_sporsmal_uten_produktnavn_sjekker_fortsatt_handlevogna(klient):
+    modell = SkriptetModell([["Nei.", Tur("Nei.", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001"), vare("DEMO-RAM-01")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer delene mine sammen?", "kontekst": kontekst}))
+    [sjekk] = sjekkene(h)
+    assert sjekk["tittel"] == "3 varer sjekket: Intel Core i9-14900K Prosessor, ASUS TUF GAMING B650-PLUS og Demo FURY 32GB DDR5"

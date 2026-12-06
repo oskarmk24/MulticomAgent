@@ -10,10 +10,10 @@ import ast
 from dataclasses import dataclass, field
 import json
 import re
-from typing import Any, AsyncIterator, Callable, Optional
+from typing import AsyncIterator, Callable, Optional
 
-from .katalog import Produkt, Produktkilde
-from .kompatibilitet import Resultat, sjekk_bygg
+from .katalog import Produkt, Produktkilde, navneord
+from .kompatibilitet import Resultat, kortnavn, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
     ChatForesporsel,
@@ -28,6 +28,7 @@ from .kontrakt import (
     TekstDeltaHendelse,
     TrinnHendelse,
 )
+from .nevnt import Nevnte, finn_nevnte, lignende
 from .sprakmodell import Melding, Sprakmodell, Tur, Verktoy, Verktoykall
 
 MAKS_RUNDER = 6
@@ -137,9 +138,17 @@ def _kontekst_tekst(k: Kontekst, katalog: Produktkilde) -> str:
 
 # ---------- fixed answers ----------
 
+def _liste(navn: list[str]) -> str:
+    return navn[0] if len(navn) == 1 else ", ".join(navn[:-1]) + " og " + navn[-1]
+
+
 def kompatibilitet_blokk(res: Resultat) -> KompatibilitetBlokk:
-    antall = len(res.sjekket) + len(res.ukjente)
-    return KompatibilitetBlokk(tittel=f"{antall} varer sjekket", punkter=res.punkter)
+    """The title names what was checked, so the customer can see that it is what they asked about."""
+    navn = [kortnavn(p.navn) for p in res.sjekket] + res.ukjente
+    tittel = f"{len(navn)} varer sjekket"
+    if len(navn) <= 3:
+        tittel += ": " + _liste(navn)
+    return KompatibilitetBlokk(tittel=tittel, punkter=res.punkter)
 
 
 def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
@@ -216,9 +225,7 @@ KUNDESERVICE = KundeserviceBlokk(tekst="Jeg kan sende samtalen videre til kundes
 
 # ---------- tools ----------
 
-def _ord(tekst: str) -> set[str]:
-    """Whole words, so "Ryzen 7" does not match "Ryzen 5 7600X" through the 7 in 7600X."""
-    return {o for o in re.split(r"[\s,\-/()]+", tekst.lower()) if o}
+_ord = navneord
 
 
 def _utfor(
@@ -249,9 +256,9 @@ def _utfor(
         resultat = json.dumps(rader, ensure_ascii=False)
         if navn and treff and all(r["treff"] == "lignende" for r in rader):
             resultat += (
-                f"\nMERK: Ingen produktnavn har alle ordene i «{navn}». Treffene over er de som ligner mest. "
-                "Er det tydelig at kunden mente ett av dem (for eksempel en skrivefeil), bruk det. "
-                f"Ellers: si at «{navn}» ikke finnes i sortimentet nå, og tilby gjerne et av de lignende."
+                f"\nMERK: Ingen produktnavn har alle ordene i «{navn}». Treffene over er bare de som ligner mest, "
+                f"ikke «{navn}». Si at «{navn}» ikke finnes i sortimentet nå, og spør om kunden mente et av dem. "
+                "Ikke sjekk eller anbefal et av dem i stedet før kunden har svart."
             )
         tvetydig = False
         if navn and navn.lower() in melding.lower():
@@ -388,10 +395,69 @@ def _produkter_i_kontekst(k: Kontekst, katalog: Produktkilde) -> tuple[list[Prod
     return produkter, ukjente
 
 
+@dataclass
+class Sporsmal:
+    """The parts a question about fit is about, which the rules check and the guard holds the model to."""
+
+    produkter: list[Produkt]
+    ukjente: list[str]
+    hele_bygget: bool
+    hva: str  # for the model and the customer, e.g. "produktene kunden spurte om"
+
+
+def _sporsmalets_deler(melding: str, nevnte: Nevnte, i_kontekst: list[Produkt], ukjente_i_kontekst: list[str]) -> Sporsmal:
+    """The products the question names, else the parts on the page and in the cart.
+
+    The page and the cart only join named products when the question points at them ("denne",
+    "handlevogna"), or when it names just one product ("passer 7800X3D med hovedkortet mitt?").
+    A part from the page or cart in a kind the question already names is left out: the customer
+    is asking about the named one instead."""
+    if not nevnte.funnet:
+        return Sporsmal(i_kontekst, ukjente_i_kontekst, True, "produktet og handlevogna")
+    produkter = nevnte.produkter
+    ukjente: list[str] = []
+    if len(produkter) == 1 or VISER_TIL_KONTEKST.search(melding):
+        kategorier = {p.kategori for p in produkter}
+        produkter = produkter + [p for p in i_kontekst if p.kategori not in kategorier and p.id not in {x.id for x in produkter}]
+        ukjente = list(ukjente_i_kontekst)
+    return Sporsmal(produkter, ukjente, False, "produktene kunden spurte om")
+
+
+def _finnes_ikke(nevnte: Nevnte, katalog: Produktkilde, utenfor: set[str]) -> list[Hendelse]:
+    """The question names a product the store does not have. Answered in code: a model given the
+    nearest hit checked that instead and said "passer" (user test, "i7 4900" -> i9-14900KF)."""
+    hendelser: list[Hendelse] = [TrinnHendelse(tekst=f"Søker etter {_liste([f'«{t}»' for t in nevnte.ukjente])}")]
+    forslag: list[Produkt] = []
+    for tekst in nevnte.ukjente:
+        # The prototype's catalogue is small enough to score whole; a product feed would search instead.
+        kandidater = list(getattr(katalog, "produkter", None) or katalog.sok(tekst=tekst, antall=30))
+        forslag += [p for p in lignende(tekst, kandidater, 2) if p.id not in utenfor and p.id not in {x.id for x in forslag}]
+    forslag = forslag[:MAKS_PRODUKTKORT]
+    den = "den" if len(nevnte.ukjente) == 1 else "de"
+    tekst = f"Jeg finner ikke {_liste([f'«{t}»' for t in nevnte.ukjente])} i sortimentet vårt, så jeg har ikke sjekket om {den} passer."
+    if forslag:
+        tekst += " Mente du en av disse? Skriv navnet, så sjekker jeg på nytt."
+    hendelser.append(BlokkHendelse(blokk=TekstBlokk(tekst=tekst)))
+    hendelser += [BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse="Ligner på det du skrev")) for p in forslag]
+    return hendelser
+
+
+def _om_nevnte(nevnte: Nevnte) -> str:
+    """What the model is told about the products the question names."""
+    linjer = [f"«{t}» er {p.navn} (varenr {p.id})." for t, p in nevnte.funnet]
+    for t, treff in nevnte.flertydige:
+        linjer.append(
+            f"«{t}» passer med {len(treff)} produkter: {', '.join(p.navn for p in treff[:5])}. "
+            "Spør hvilket kunden mener før du sjekker. Ikke velg selv."
+        )
+    return "\n\nProduktene kunden nevner i spørsmålet (funnet med kode, ikke gjett andre):\n" + "\n".join(linjer)
+
+
 # ---------- guards against a model that does not follow the rules ----------
 
-SPOR_OM_PASSFORM = re.compile(r"passer|kompatib|funker sammen|fungerer sammen|handlevogn", re.I)
+SPOR_OM_PASSFORM = re.compile(r"passer|kompatib|funker sammen|fungerer sammen|handlevogn|kan jeg bruke|\bstøtter\b", re.I)
 PASTAND_OM_PASSFORM = re.compile(r"passer|kompatib|fungerer (fint )?sammen|funker sammen", re.I)
+VISER_TIL_KONTEKST = re.compile(r"\b(den|denne|dette|det her|handlevogn\w*|kurv\w*|mine deler|delene mine|jeg har)\b", re.I)
 VERKTOYNAVN = [v.navn for v in VERKTOY]
 
 
@@ -544,17 +610,30 @@ async def svar(
     noe_vist = False
     all_tekst = ""
 
-    # Asked whether things fit, with parts on the page or in the cart: the rules answer first,
-    # and the model is told the result instead of being trusted to ask for it.
+    # Asked whether things fit: the rules answer first, on the parts the question is about, and the
+    # model is told the result instead of being trusted to ask for it. Those are the products the
+    # question names, found in code; the page and the cart only when it names none.
     i_kontekst, ukjente_i_kontekst = _produkter_i_kontekst(f.kontekst, katalog)
-    if SPOR_OM_PASSFORM.search(f.melding) and len(i_kontekst) + len(ukjente_i_kontekst) >= 2:
-        trinn, hendelser, resultat = _sjekk(i_kontekst, ukjente_i_kontekst, katalog, vist)
-        if trinn:
-            yield TrinnHendelse(tekst=trinn)
-        for h in hendelser:
-            noe_vist = True
-            yield h
-        kontekst_tekst += "\n\nKompatibilitetssjekk av produktet og handlevogna (kunden ser allerede resultatet):\n" + resultat
+    sporsmal: Optional[Sporsmal] = Sporsmal(i_kontekst, ukjente_i_kontekst, True, "produktet og handlevogna")
+    if SPOR_OM_PASSFORM.search(f.melding):
+        nevnte = finn_nevnte(f.melding, katalog, i_kontekst)
+        if nevnte.ukjente:
+            for h in _finnes_ikke(nevnte, katalog, {p.id for p in i_kontekst}):
+                yield h
+            yield FerdigHendelse()
+            return
+        if nevnte.noe:
+            kontekst_tekst += _om_nevnte(nevnte)
+        # A name that fits several products: the model asks which, and nothing else is checked meanwhile.
+        sporsmal = None if nevnte.flertydige else _sporsmalets_deler(f.melding, nevnte, i_kontekst, ukjente_i_kontekst)
+        if sporsmal and len(sporsmal.produkter) + len(sporsmal.ukjente) >= 2:
+            trinn, hendelser, resultat = _sjekk(sporsmal.produkter, sporsmal.ukjente, katalog, vist, sporsmal.hele_bygget)
+            if trinn:
+                yield TrinnHendelse(tekst=trinn)
+            for h in hendelser:
+                noe_vist = True
+                yield h
+            kontekst_tekst += f"\n\nKompatibilitetssjekk av {sporsmal.hva} (kunden ser allerede resultatet):\n" + resultat
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 
@@ -598,17 +677,23 @@ async def svar(
         for h in funnet:
             yield h
 
-    # The model said something fits, but no check covered everything on the page and in the cart
+    # The model said something fits, but no check covered everything the question is about
     # (none at all, or one that left parts out): run the rules on all of it and show the truth.
-    alt_i_kontekst = {p.id for p in i_kontekst} | set(ukjente_i_kontekst)
-    dekket = any(alt_i_kontekst <= s for s in vist.sjekker)
-    if not dekket and PASTAND_OM_PASSFORM.search(all_tekst) and len(alt_i_kontekst) >= 2:
-        trinn, hendelser, _ = _sjekk(i_kontekst, ukjente_i_kontekst, katalog, vist)
-        if hendelser:
-            yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
-            yield BlokkHendelse(blokk=TekstBlokk(tekst="Her er hva reglene våre sier om delene dine:"))
-            for h in hendelser:
-                yield h
+    pastand = PASTAND_OM_PASSFORM.search(all_tekst)
+    if sporsmal is not None:
+        alle = {p.id for p in sporsmal.produkter} | set(sporsmal.ukjente)
+        dekket = any(alle <= s for s in vist.sjekker)
+        if not dekket and pastand and len(alle) >= 2:
+            trinn, hendelser, _ = _sjekk(sporsmal.produkter, sporsmal.ukjente, katalog, vist, sporsmal.hele_bygget)
+            if hendelser:
+                hvem = "delene dine" if sporsmal.hele_bygget else "produktene du spurte om"
+                yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
+                yield BlokkHendelse(blokk=TekstBlokk(tekst=f"Her er hva reglene våre sier om {hvem}:"))
+                for h in hendelser:
+                    yield h
+    elif pastand and not vist.sjekker:
+        # A name fit several products, and the model spoke of fit without checking any of them.
+        yield BlokkHendelse(blokk=TekstBlokk(tekst="Ingenting er sjekket mot reglene våre ennå. Si hvilken modell du mener, så sjekker jeg."))
 
     if not noe_vist:
         yield BlokkHendelse(blokk=TekstBlokk(tekst="Beklager, jeg fant ikke et godt svar. Prøv å spørre på en annen måte, eller kontakt kundeservice."))

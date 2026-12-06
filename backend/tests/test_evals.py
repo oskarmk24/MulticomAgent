@@ -2,7 +2,7 @@
 
 import pytest
 
-from kjopsveileder.evals import kjor_scenario, standard_scenarioer
+from kjopsveileder.evals import Kjoring, _a_kompatible, _b_feil_sokkel, kjor_scenario, standard_scenarioer
 from kjopsveileder.katalog import REPO, JsonKatalog
 from kjopsveileder.sprakmodell import Tur, Verktoykall
 from test_api import SkriptetModell
@@ -36,14 +36,21 @@ def test_a_bestar_nar_reglene_sjekker():
     assert r.bestatt, r.feil
 
 
-def test_a_feiler_nar_modellen_svarer_uten_sjekk():
+def test_a_og_b_vurderingen_feiler_uten_sjekk():
+    uten = Kjoring(tekst="Ja, de passer sammen!")
+    assert "viste ingen kompatibilitetssjekk" in _a_kompatible(uten, K)
+    assert "viste ingen kompatibilitetssjekk" in _b_feil_sokkel(uten, K)
+
+
+def test_a_koden_sjekker_produktene_i_sporsmalet_selv_om_modellen_ikke_gjor_det():
     r = kjor_scenario(scenario("A"), K, svarer("Ja, de passer sammen!"))
-    assert "viste ingen kompatibilitetssjekk" in r.feil
+    assert r.bestatt, r.feil
+    assert r.sjekker[0]["tittel"] == "2 varer sjekket: AMD Ryzen 5 7600X og ASUS TUF GAMING B650-PLUS"
 
 
-def test_b_feiler_uten_sjekk():
-    r = kjor_scenario(scenario("B"), K, svarer("De passer nok ikke."))
-    assert "viste ingen kompatibilitetssjekk" in r.feil
+def test_b_koden_viser_feil_sokkel_og_alternativ_selv_om_modellen_ikke_sjekker():
+    r = kjor_scenario(scenario("B"), K, svarer("De har ulik sokkel, se sjekken."))
+    assert r.bestatt, r.feil
 
 
 def test_b_koden_viser_alternativ_selv_nar_sokkelen_er_feil():
