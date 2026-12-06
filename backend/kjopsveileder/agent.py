@@ -13,13 +13,15 @@ import re
 from typing import AsyncIterator, Callable, Optional
 
 from .katalog import Produkt, Produktkilde, navneord
-from .kompatibilitet import Resultat, kortnavn, sjekk_bygg
+from .for_kassen import huskeliste, til_modellen as huskeliste_til_modellen
+from .kompatibilitet import Resultat, kjoler_og_kabinett, kortnavn, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
     ChatForesporsel,
     FerdigHendelse,
     ForslagBlokk,
     Hendelse,
+    HuskelisteBlokk,
     KompatibilitetBlokk,
     Kontekst,
     Kontrollpunkt,
@@ -146,7 +148,7 @@ def _liste(navn: list[str]) -> str:
 def kompatibilitet_blokk(res: Resultat) -> KompatibilitetBlokk:
     """The title names what was checked, so the customer can see that it is what they asked about."""
     navn = [kortnavn(p.navn) for p in res.sjekket] + res.ukjente
-    tittel = f"{len(navn)} varer sjekket"
+    tittel = f"{len(navn)} {'vare' if len(navn) == 1 else 'varer'} sjekket"
     if len(navn) <= 3:
         tittel += ": " + _liste(navn)
     return KompatibilitetBlokk(tittel=tittel, punkter=res.punkter)
@@ -167,8 +169,56 @@ def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
         TrinnHendelse(tekst="Sjekker at delene passer sammen"),
         BlokkHendelse(blokk=kompatibilitet_blokk(res)),
     ]
-    alternativer, _ = _riktig_sokkel(res, katalog, Vist())
+    vist = Vist()
+    alternativer, _ = _riktig_sokkel(res, katalog, vist)
     hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
+    return hendelser + _for_kassen(produkter, katalog, vist)
+
+
+FORSLAG_FOR_MANGLER = {
+    "GPU": "Hvilket skjermkort passer?",
+    "RAM": "Hvilket minne passer med hovedkortet?",
+    "SSD": "Hvilken SSD passer?",
+    "PSU": "Hvilken strømforsyning trenger jeg?",
+    "Kabinett": "Hvilket kabinett passer?",
+}
+
+
+def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist") -> list[Hendelse]:
+    """The checklist before checkout (FK6), with coolers that fit when the CPU comes without one,
+    and follow-up questions for the other missing parts. Empty when the parts are not a PC build."""
+    if vist.huskeliste_vist:
+        return []
+    punkter = huskeliste(produkter)
+    if not punkter:
+        return []
+    vist.huskeliste_vist = True
+    hendelser: list[Hendelse] = [
+        TrinnHendelse(tekst="Sjekker om noe mangler før kassen"),
+        BlokkHendelse(blokk=HuskelisteBlokk(tittel="Før du går til kassen", punkter=punkter)),
+    ]
+    cpu = next((p for p in produkter if p.kategori == "CPU"), None)
+    kabinett = next((p for p in produkter if p.kategori == "Kabinett"), None)
+    if cpu and any(pk.kategori == "Kjøler" and pk.alvor == "mangler" for pk in punkter) and cpu.tekst("socket_type"):
+        sokkel = cpu.tekst("socket_type")
+        # Coolers the rules can confirm come first: those that fit the case by height, then air
+        # coolers, whose fit needs less data than a radiator's, then the cheapest.
+        def rang(k: Produkt) -> tuple[int, int, float]:
+            usikre = sum(pk.status == "ikke_verifisert" for pk in kjoler_og_kabinett(k, kabinett))
+            return usikre, k.tekst("cooler_type") == "vannkjøling", k.pris
+
+        kjolere = sorted(
+            (k for k in katalog.sok(kategori="Kjøler", sokkel=sokkel, antall=20)
+             if k.id not in vist.kort and not any(pk.status == "feil" for pk in kjoler_og_kabinett(k, kabinett))),
+            key=rang,
+        )[:2]
+        if kjolere:
+            vist.kort.update(k.id for k in kjolere)
+            hendelser.append(BlokkHendelse(blokk=TekstBlokk(tekst=f"Disse kjølerne passer sokkelen {sokkel}:")))
+            hendelser += [BlokkHendelse(blokk=ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Støtter {sokkel}")) for k in kjolere]
+    sporsmal = [FORSLAG_FOR_MANGLER[pk.kategori] for pk in punkter if pk.alvor == "mangler" and pk.kategori in FORSLAG_FOR_MANGLER]
+    if sporsmal:
+        hendelser.append(BlokkHendelse(blokk=ForslagBlokk(sporsmal=sporsmal[:3])))
     return hendelser
 
 
@@ -188,6 +238,7 @@ class Vist:
     ingen_regel: bool = False  # a check was asked for, but no rule links the parts
     sokkelsok: bool = False  # a search filtered on socket or memory type, so its hits fit on that
     dom_vist: bool = False  # the code itself has said in text that something does not fit
+    huskeliste_vist: bool = False  # the checklist before checkout is shown
 
 
 def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
@@ -475,6 +526,12 @@ def _om_nevnte(nevnte: Nevnte) -> str:
 
 SPOR_OM_PASSFORM = re.compile(r"passer|kompatib|funker sammen|fungerer sammen|handlevogn|kan jeg bruke|\bstøtter\b", re.I)
 PASTAND_OM_PASSFORM = re.compile(r"passer|kompatib|fungerer (fint )?sammen|funker sammen", re.I)
+# "Mangler jeg noe?": the checklist before checkout answers, not the model.
+SPOR_OM_MANGLER = re.compile(
+    r"\bmangler\s+(?:jeg|det|noe)\b|\bglemt\s+noe|\btrenger\s+jeg\s+(?:noe|mer|også|flere)\b|\bklar\w*\s+for\s+kassen"
+    r"|\balt\s+jeg\s+trenger\b|\ber\s+(?:det|bygget|alt|handlevogna)\s+komplett\b",
+    re.I,
+)
 VISER_TIL_KONTEKST = re.compile(r"\b(den|denne|dette|det her|handlevogn\w*|kurv\w*|mine deler|delene mine|jeg har)\b", re.I)
 VERKTOYNAVN = [v.navn for v in VERKTOY]
 
@@ -744,6 +801,19 @@ async def svar(
                 "Nevner kunden flere deler, finn dem med sok_produkter og sjekk alle sammen med sjekk_kompatibilitet "
                 "før du sier noe om at de passer:\n" + resultat
             )
+
+    # The cart is a PC build and the question is about it, or asks what is missing: show the
+    # checklist before checkout, and tell the model so it does not call the build complete.
+    handlevogn = [p for v in f.kontekst.handlevogn if (p := katalog.hent(v.varenr, v.navn))]
+    om_handlevogna = sporsmal is not None and sporsmal.hele_bygget and SPOR_OM_PASSFORM.search(f.melding)
+    if handlevogn and (om_handlevogna or SPOR_OM_MANGLER.search(f.melding)):
+        for h in _for_kassen(handlevogn, katalog, vist):
+            noe_vist = True
+            yield h
+        if vist.huskeliste_vist:
+            kontekst_tekst += huskeliste_til_modellen(huskeliste(handlevogn))
+        elif SPOR_OM_MANGLER.search(f.melding) and {"CPU", "Hovedkort"} <= {p.kategori for p in handlevogn}:
+            kontekst_tekst += "\n\nSjekklisten før kassen fant ingen deler som mangler i handlevogna."
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 

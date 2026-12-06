@@ -41,6 +41,24 @@ class KompatibilitetBlokk(BaseModel):
     punkter: list[Kontrollpunkt]
 
 
+class Huskepunkt(BaseModel):
+    """Something a PC build in the cart lacks. "usikker" when the product data does not say."""
+
+    alvor: Literal["mangler", "usikker"]
+    tittel: str
+    forklaring: str
+    kategori: Optional[str] = None  # the kind of part that is missing, if it is a part
+
+
+class HuskelisteBlokk(BaseModel):
+    """The checklist before checkout (FK6): kept apart from the compatibility check, because a
+    missing part is not a part that does not fit."""
+
+    type: Literal["huskeliste"] = "huskeliste"
+    tittel: str
+    punkter: list[Huskepunkt]
+
+
 class ForslagBlokk(BaseModel):
     type: Literal["forslag"] = "forslag"
     sporsmal: list[str]
@@ -52,7 +70,7 @@ class KundeserviceBlokk(BaseModel):
 
 
 Blokk = Annotated[
-    Union[TekstBlokk, ProduktkortBlokk, KompatibilitetBlokk, ForslagBlokk, KundeserviceBlokk],
+    Union[TekstBlokk, ProduktkortBlokk, KompatibilitetBlokk, HuskelisteBlokk, ForslagBlokk, KundeserviceBlokk],
     Field(discriminator="type"),
 ]
 

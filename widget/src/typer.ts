@@ -19,10 +19,19 @@ export type Kontrollpunkt = {
   forklaring: string;
 };
 
+/** Something a PC build in the cart lacks (FK6). "usikker" when the product data does not say. */
+export type Huskepunkt = {
+  alvor: "mangler" | "usikker";
+  tittel: string;
+  forklaring: string;
+  kategori?: string | null;
+};
+
 export type Blokk =
   | { type: "tekst"; tekst: string }
   | { type: "produktkort"; vare: Vare; begrunnelse?: string }
   | { type: "kompatibilitet"; tittel: string; punkter: Kontrollpunkt[] }
+  | { type: "huskeliste"; tittel: string; punkter: Huskepunkt[] }
   | { type: "forslag"; sporsmal: string[] }
   | { type: "kundeservice"; tekst: string };
 

@@ -111,13 +111,28 @@ Tjenesten lagrer ingen samtaler. Widgeten sender historikken med hver melding, s
 | Om deler passer (`kompatibilitet.py`): ok / feil / ikke sjekket, aldri gjetting | Velger hvilke produkter som skal vises |
 | Pris, lager og navn på produktkortene, hentet fra katalogen | |
 | Ønske om et menneske gir tilbud om kundeservice | |
+| Sjekklisten før kassen (`for_kassen.py`): hva bygget i handlevogna mangler | Svarer på oppfølgingsspørsmål om delene som mangler |
 
 Sperrer mot en modell som ikke følger reglene (`agent.py`):
 
 - **Spør kunden om noe passer**, og det finnes minst to deler på siden eller i handlevogna, kjører reglene før modellen svarer, og modellen får resultatet.
 - **Påstår modellen at noe passer** uten at reglene er spurt, kjøres sjekken etterpå og vises for kunden.
 - **Skriver modellen et verktøykall som tekst** (som små lokale modeller gjør), skjules linjen og kallet utføres likevel.
+- **Sier modellen at deler passer** uten at sjekkene i samme svar bekrefter det, vises ikke setningen. Kunden får vite hva reglene fant, eller at det ikke er sjekket.
 - Samme sjekk vises bare én gang per svar.
+
+## Sjekkliste før kassen
+
+Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva et PC-bygg i handlevogna mangler for å virke. Den vises etter sjekken når kunden trykker på handlevognknappen, spør om handlevogna, eller spør «mangler jeg noe?».
+
+| Punkt | Når |
+|---|---|
+| Kjøler | Prosessoren selges uten kjøler («boks uten kjøler»), og handlevogna har ingen. Kjølere som passer sokkelen og kabinettet foreslås |
+| Skjermkort | Prosessoren har ikke innebygd grafikk («uten integrert grafikkprosessor», Intel F/KF), og handlevogna har ikke skjermkort |
+| Minne, lagring, strømforsyning, kabinett | Handlevogna har både prosessor og hovedkort, men ikke delen |
+| Windows-lisens | Handlevogna har prosessor, hovedkort og kabinett, altså en ny PC |
+
+Som i kompatibilitetsreglene gjettes det aldri. De skrapte dataene har ikke egne felt for kjøler i esken eller innebygd grafikk, men produktnavnene til Multicom sier det. Sier navnet ingenting, blir punktet «Sjekk selv», ikke «Mangler». Feltene `kjoler_inkludert` og `integrert_grafikk` fra en produktfeed går foran navnet. Huskelisten er en egen blokk og teller ikke mot en påstand om at delene passer: en del som mangler er ikke en del som ikke passer.
 
 ## Filer
 
@@ -126,6 +141,7 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 | `kjopsveileder/api.py` | FastAPI, CORS, SSE |
 | `kjopsveileder/agent.py` | Åpningssvar, verktøy, sperrer og løkken mot modellen |
 | `kjopsveileder/kompatibilitet.py` | Reglene for om deler passer |
+| `kjopsveileder/for_kassen.py` | Sjekklisten før kassen: hva bygget mangler |
 | `kjopsveileder/nevnt.py` | Finner produktene kunden nevner i et spørsmål, med kode |
 | `kjopsveileder/katalog.py` | `Produktkilde`: JSON-fil i dag, Clerk eller Multicoms feed senere |
 | `kjopsveileder/vektorsok.py` | Hybrid søk med bge-m3, hurtigbuffer for vektorer og ordsøk som reserve |

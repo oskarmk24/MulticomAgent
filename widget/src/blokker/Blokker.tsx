@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { Blokk, Kontrollpunkt, Vare, VertConfig } from "../typer";
+import type { Blokk, Huskepunkt, Kontrollpunkt, Vare, VertConfig } from "../typer";
 
 export const kroner = (n: number) => `${n.toLocaleString("nb-NO").replace(/ /g, " ")},-`;
 
@@ -88,6 +88,38 @@ export function Kompatibilitet({ tittel, punkter }: { tittel: string; punkter: K
   );
 }
 
+/** The checklist before checkout: what the build still needs. Kept apart from the compatibility
+ *  check, because a missing part is not a part that does not fit. */
+export function Huskeliste({ tittel, punkter }: { tittel: string; punkter: Huskepunkt[] }) {
+  return (
+    <section class="kompatibilitet huskeliste" aria-label="Sjekkliste før kassen">
+      <h3 class="kompatibilitet-tittel">{tittel}</h3>
+      <ul>
+        {punkter.map((p, i) => (
+          <li key={i} class={`punkt punkt-${p.alvor}`}>
+            <span class={`status-ikon status-${p.alvor}`} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  d={p.alvor === "mangler" ? "M12 7v10M7 12h10" : "M10 9.5a2 2 0 113 1.7c-.7.4-1 1-1 1.8M12 16.5v.01"}
+                  fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <div>
+              <div class="punkt-hode">
+                <span class="punkt-tittel">{p.tittel}</span>
+                <span class={`merke merke-${p.alvor}`}>{p.alvor === "mangler" ? "Mangler" : "Sjekk selv"}</span>
+              </div>
+              <p class="punkt-forklaring">{p.forklaring}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p class="kompatibilitet-kilde">Basert på handlevogna og produktdataene, ikke gjettet av KI.</p>
+    </section>
+  );
+}
+
 export function Kundeservice({ tekst }: { tekst: string }) {
   const [sendt, settSendt] = useState(false);
   return (
@@ -122,6 +154,8 @@ export function BlokkVisning({
       return <Produktkort vare={blokk.vare} begrunnelse={blokk.begrunnelse} config={config} />;
     case "kompatibilitet":
       return <Kompatibilitet tittel={blokk.tittel} punkter={blokk.punkter} />;
+    case "huskeliste":
+      return <Huskeliste tittel={blokk.tittel} punkter={blokk.punkter} />;
     case "kundeservice":
       return <Kundeservice tekst={blokk.tekst} />;
     case "forslag":

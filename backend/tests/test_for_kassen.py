@@ -1,0 +1,197 @@
+"""The checklist before checkout (FK6): what a PC build in the cart still lacks."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kjopsveileder import api
+from kjopsveileder.for_kassen import huskeliste, innebygd_grafikk, kjoler_medfolger
+from kjopsveileder.katalog import JsonKatalog, Produkt
+from kjopsveileder.sprakmodell import Tur
+
+
+def produkt(id_: str, navn: str, kategori: str, **spes) -> Produkt:
+    return Produkt(id=id_, navn=navn, kategori=kategori, pris=1000, spes=spes)
+
+
+# Names as Multicom writes them in the scraped data.
+I5_KF = produkt("CPU-KF", "Intel - Core i5-14600KF, 24MB SmartCache LGA1700, uten integrert grafikkprosessor, 125W-181W, boks uten kjøler", "CPU", socket_type="LGA1700")
+I3 = produkt("CPU-I3", "Intel - Core i3-14100, 12MB SmartCache LGA1700, Intel UHD Graphics 730, 60W-110W, boks med kjøler", "CPU", socket_type="LGA1700")
+R5_8500G = produkt("CPU-G", "AMD - Ryzen 5 8500G - AM5 6 kjerner, 12 tråder, 3.5GHz - 5.0GHz, 22MB Cache, DDR5, PCIe 5.0, 65W TDP, Radeon 740M", "CPU", socket_type="AM5")
+R5_5600 = produkt("CPU-5600", "AMD - Ryzen 5 5600, 3.5GHz-4.4GHz 6 kjerner, 12 tråder, AM4, PCIe 3.0, 32MB cache, 65W, boks med kjøler", "CPU", socket_type="AM4")
+R7_9700X = produkt("CPU-9700X", "AMD - Ryzen 7 9700X - AM5 8 kjerner/16 tråder, 3.8GHz - 5.5GHz, 40MB Cache, 65W TDP, uten kjøler", "CPU", socket_type="AM5")
+HK = produkt("HK", "ASUS - PRIME B760-PLUS hovedkort - ATX - LGA1700", "Hovedkort", socket_type="LGA1700")
+RAM = produkt("RAM", "Kingston FURY 32GB DDR5", "RAM")
+SSD = produkt("SSD", "Samsung 990 PRO 1TB M.2", "SSD")
+PSU = produkt("PSU", "Corsair RM750e", "PSU")
+KAB = produkt("KAB", "Fractal Design North - midi tower - ATX", "Kabinett")
+GPU = produkt("GPU", "ASUS Dual GeForce RTX 4060", "GPU")
+KJOLER = produkt("KJ", "Noctua NH-U12S", "Kjøler", socket_type="LGA1700, AM5")
+
+
+@pytest.mark.parametrize("cpu, kjoler, grafikk", [
+    (I5_KF, False, False),
+    (I3, True, True),
+    (R5_8500G, None, True),
+    (R5_5600, True, None),  # the name does not say whether it has graphics (it has not): never guessed
+    (R7_9700X, False, None),
+    (produkt("F", "Intel Core i5-13400F Prosessor", "CPU"), None, False),
+])
+def test_kjoler_og_grafikk_leses_fra_produktnavnet(cpu, kjoler, grafikk):
+    assert kjoler_medfolger(cpu) is kjoler
+    assert innebygd_grafikk(cpu) is grafikk
+
+
+def test_felt_fra_produktfeed_vinner_over_navnet():
+    cpu = produkt("X", "Intel Core i5-14600KF boks uten kjøler", "CPU", kjoler_inkludert=True, integrert_grafikk="ja")
+    assert kjoler_medfolger(cpu) is True
+    assert innebygd_grafikk(cpu) is True
+
+
+def titler(punkter) -> dict[str, str]:
+    return {p.tittel: p.alvor for p in punkter}
+
+
+def test_ikke_et_pc_bygg_gir_ingen_huskeliste():
+    assert huskeliste([GPU, SSD]) == []
+    assert huskeliste([]) == []
+
+
+def test_prosessor_uten_kjoler_og_grafikk():
+    assert titler(huskeliste([I5_KF])) == {"Kjøler": "mangler", "Skjermkort": "mangler"}
+
+
+def test_kjoler_og_skjermkort_i_handlevogna_fjerner_punktene():
+    assert huskeliste([I5_KF, KJOLER, GPU]) == []
+
+
+def test_ukjent_er_usikker_ikke_mangler():
+    assert titler(huskeliste([R5_5600])) == {"Skjermkort": "usikker"}
+
+
+def test_hele_bygget_minner_om_grunndeler_og_windows():
+    punkter = titler(huskeliste([I3, HK, KAB]))
+    assert punkter == {"Minne": "mangler", "Lagring": "mangler", "Strømforsyning": "mangler", "Windows-lisens": "mangler"}
+
+
+def test_komplett_bygg_minner_bare_om_windows():
+    assert titler(huskeliste([I3, HK, RAM, SSD, PSU, KAB])) == {"Windows-lisens": "mangler"}
+
+
+def test_uten_kabinett_er_det_en_oppgradering_og_ingen_windows():
+    assert "Windows-lisens" not in titler(huskeliste([I3, HK, RAM, SSD, PSU]))
+
+
+# ---------- in the answer ----------
+
+KATALOG = [
+    {"id": "CPU-KF", "navn": I5_KF.navn, "kategori": "CPU", "pris": 2500, "spesifikasjoner": {"socket_type": "LGA1700"}},
+    {"id": "HK", "navn": HK.navn, "kategori": "Hovedkort", "pris": 1800, "spesifikasjoner": {"socket_type": "LGA1700", "form_factor": "ATX"}},
+    {"id": "KAB", "navn": KAB.navn, "kategori": "Kabinett", "pris": 1500, "spesifikasjoner": {"form_factor": "ATX", "case_max_cooler_mm": 170}},
+    {"id": "KJ-LAV", "navn": "Noctua NH-U12S", "kategori": "Kjøler", "pris": 700, "spesifikasjoner": {"socket_type": "LGA1700, AM5", "cooler_height_mm": 158}},
+    {"id": "KJ-HOY", "navn": "Høy kjøler 180", "kategori": "Kjøler", "pris": 500, "spesifikasjoner": {"socket_type": "LGA1700", "cooler_height_mm": 180}},
+    {"id": "KJ-AM4", "navn": "AM4-kjøler", "kategori": "Kjøler", "pris": 300, "spesifikasjoner": {"socket_type": "AM4", "cooler_height_mm": 120}},
+]
+
+
+class Skriptet:
+    def __init__(self, tekst: str = "Si fra om du vil ha hjelp med resten.") -> None:
+        self.tekst = tekst
+
+    async def tur(self, *_):
+        yield self.tekst
+        yield Tur(self.tekst, [])
+
+
+@pytest.fixture
+def klient(tmp_path):
+    sti = tmp_path / "katalog.json"
+    sti.write_text(json.dumps(KATALOG, ensure_ascii=False), encoding="utf-8")
+
+    def lag(modell=None):
+        api.app.dependency_overrides[api.sprakmodell] = lambda: modell or Skriptet()
+        api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog(sti)
+        return TestClient(api.app)
+
+    yield lag
+    api.app.dependency_overrides.clear()
+
+
+def hendelser(svar) -> list[dict]:
+    return [json.loads(linje[5:]) for linje in svar.text.split("\n\n") if linje.startswith("data:")]
+
+
+def blokker(h, type_):
+    return [e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == type_]
+
+
+def handlevogn(*varenr):
+    return {"inngang": "handlevogn", "handlevogn": [{"varenr": v, "navn": v, "pris": 0} for v in varenr]}
+
+
+def test_handlevognknappen_viser_huskeliste_etter_sjekken(klient):
+    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    typer = [e["blokk"]["type"] for e in h if e["type"] == "blokk"]
+    assert typer.index("kompatibilitet") < typer.index("huskeliste")
+    (liste,) = blokker(h, "huskeliste")
+    assert liste["tittel"] == "Før du går til kassen"
+    assert {p["tittel"] for p in liste["punkter"]} == {"Kjøler", "Skjermkort", "Minne", "Lagring", "Strømforsyning", "Windows-lisens"}
+
+
+def test_kjolere_som_passer_sokkel_og_kabinett_foreslas(klient):
+    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    kort = [b["vare"]["varenr"] for b in blokker(h, "produktkort")]
+    assert kort == ["KJ-LAV"]  # KJ-HOY is too tall for the case, KJ-AM4 has the wrong socket
+
+
+def test_oppfolgingssporsmal_for_delene_som_mangler(klient):
+    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    (forslag,) = blokker(h, "forslag")
+    assert forslag["sporsmal"] == ["Hvilket skjermkort passer?", "Hvilket minne passer med hovedkortet?", "Hvilken SSD passer?"]
+
+
+def test_mangler_jeg_noe_viser_huskelisten_og_modellen_far_vite_det(klient):
+    sett: list[str] = []
+
+    class Lytter(Skriptet):
+        async def tur(self, system, meldinger, verktoy):
+            sett.append(system)
+            async for d in super().tur():
+                yield d
+
+    h = hendelser(klient(Lytter()).post("/chat", json={"melding": "Mangler jeg noe?", "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    assert len(blokker(h, "huskeliste")) == 1
+    assert "Sjekkliste før kassen" in sett[0] and "Windows-lisens" in sett[0]
+
+
+def test_sporsmal_om_noe_annet_viser_ingen_huskeliste(klient):
+    h = hendelser(klient().post("/chat", json={"melding": "Hva er forskjellen på DDR4 og DDR5?", "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    assert blokker(h, "huskeliste") == []
+
+
+def test_huskelisten_teller_ikke_mot_en_pastand_om_passform(klient):
+    # Parts that fit, with things missing: "De passer sammen" is true and is shown.
+    h = hendelser(klient(Skriptet("Ja, prosessoren og hovedkortet passer sammen.")).post(
+        "/chat", json={"melding": "Passer delene mine sammen?", "kontekst": handlevogn("CPU-KF", "HK")}))
+    tekst = "".join(e["tekst"] for e in h if e["type"] == "tekst_delta")
+    assert "passer sammen" in tekst
+    assert len(blokker(h, "huskeliste")) == 1
+
+
+def test_luftkjoler_som_kan_sjekkes_foreslas_foran_vannkjoling(klient, tmp_path):
+    katalog = KATALOG + [
+        {"id": "KJ-VANN", "navn": "Billig 240 vannkjøling", "kategori": "Kjøler", "pris": 100,
+         "spesifikasjoner": {"socket_type": "LGA1700", "cooler_type": "vannkjøling"}},
+    ]
+    sti = tmp_path / "med_vann.json"
+    sti.write_text(json.dumps(katalog, ensure_ascii=False), encoding="utf-8")
+    k = klient()
+    api.app.dependency_overrides[api.katalog] = lambda: JsonKatalog(sti)
+    h = hendelser(k.post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF", "HK", "KAB")}))
+    assert [b["vare"]["varenr"] for b in blokker(h, "produktkort")] == ["KJ-LAV", "KJ-VANN"]
+
+
+def test_en_vare_i_tittelen(klient):
+    h = hendelser(klient().post("/chat", json={"melding": None, "kontekst": handlevogn("CPU-KF")}))
+    assert blokker(h, "kompatibilitet")[0]["tittel"].startswith("1 vare sjekket")
