@@ -152,3 +152,21 @@ def test_l_sjekk_som_mangler_deler_fra_siden_kjores_pa_nytt_med_alt():
     full = r.sjekker[-1]
     assert next(p for p in full["punkter"] if p["tittel"] == "Prosessor og hovedkort")["status"] == "feil"
     assert r.bestatt, r.feil
+
+
+def test_d_delene_modellen_fant_med_fullt_navn_kommer_med_i_sjekken():
+    # Gemma: the code checked the CPU and board (model codes), the model searched the memory and the
+    # case by name, checked nothing, and said "to deler som passer perfekt". The guard checks all four.
+    s = scenario("D")
+    sok = [kall("sok_produkter", kategori="RAM", tekst="Kingston FURY Beast DDR5 6000 MHz CL30"),
+           kall("sok_produkter", kategori="Kabinett", tekst="Fractal Design North")]
+    r = kjor_scenario(s, K, svarer(sok, "Det ser ut som at du har valgt to deler som passer perfekt sammen!"))
+    assert r.sjekker[0]["tittel"].startswith("2 varer sjekket")
+    assert r.sjekker[-1]["tittel"] == "4 varer sjekket"
+    assert r.bestatt, r.feil
+
+
+def test_d_modellen_far_vite_hva_sjekken_gjaldt():
+    m = svarer("Ok.")
+    kjor_scenario(scenario("D"), K, m)
+    assert "Den gjelder bare AMD Ryzen 5 7600X Prosessor og ASUS TUF GAMING B650-PLUS Hovedkort" in m.kall[0]["system"]

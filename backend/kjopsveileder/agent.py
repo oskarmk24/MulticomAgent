@@ -179,6 +179,9 @@ class Vist:
     kort: set[str] = field(default_factory=set)
     # Searches for a kind of part, with their hits and why they match, in the order they ran.
     sok: dict[str, tuple[list[Produkt], str]] = field(default_factory=dict)
+    # Products the customer named in full, as the model found them by name ("Fractal Design North"):
+    # the names without a model code, which nevnt.py does not read.
+    nevnt: dict[str, Produkt] = field(default_factory=dict)
 
 
 def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
@@ -277,6 +280,10 @@ def _utfor(
         if navn:
             # "PSU 1000W" can rank an 850 W unit first; only hits with every word may become a card.
             treff = [p for p, rad in zip(treff, rader) if rad["treff"] == "navn"]
+            # Every word of the search is in the customer's message, and one product has them all:
+            # the customer named that product, even if the words are spread out ("FURY Beast - DDR5").
+            if len(treff) == 1 and _ord(navn) <= _ord(melding):
+                vist.nevnt[treff[0].id] = treff[0]
         if treff and not tvetydig and hva not in vist.sok:
             hvorfor = ", ".join(
                 x for x in (
@@ -633,7 +640,12 @@ async def svar(
             for h in hendelser:
                 noe_vist = True
                 yield h
-            kontekst_tekst += f"\n\nKompatibilitetssjekk av {sporsmal.hva} (kunden ser allerede resultatet):\n" + resultat
+            kontekst_tekst += (
+                f"\n\nKompatibilitetssjekk av {sporsmal.hva} (kunden ser allerede resultatet). "
+                f"Den gjelder bare {_liste([p.navn for p in sporsmal.produkter] + sporsmal.ukjente)}. "
+                "Nevner kunden flere deler, finn dem med sok_produkter og sjekk alle sammen med sjekk_kompatibilitet "
+                "før du sier noe om at de passer:\n" + resultat
+            )
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 
@@ -681,10 +693,15 @@ async def svar(
     # (none at all, or one that left parts out): run the rules on all of it and show the truth.
     pastand = PASTAND_OM_PASSFORM.search(all_tekst)
     if sporsmal is not None:
-        alle = {p.id for p in sporsmal.produkter} | set(sporsmal.ukjente)
+        produkter = sporsmal.produkter
+        if not sporsmal.hele_bygget:
+            # The question named products, and the model found more of them by their full names
+            # (memory and a case, listed with the CPU and board): the check must cover those too.
+            produkter = produkter + [p for p in vist.nevnt.values() if p.id not in {x.id for x in produkter}]
+        alle = {p.id for p in produkter} | set(sporsmal.ukjente)
         dekket = any(alle <= s for s in vist.sjekker)
         if not dekket and pastand and len(alle) >= 2:
-            trinn, hendelser, _ = _sjekk(sporsmal.produkter, sporsmal.ukjente, katalog, vist, sporsmal.hele_bygget)
+            trinn, hendelser, _ = _sjekk(produkter, sporsmal.ukjente, katalog, vist, sporsmal.hele_bygget)
             if hendelser:
                 hvem = "delene dine" if sporsmal.hele_bygget else "produktene du spurte om"
                 yield TrinnHendelse(tekst=trinn or "Sjekker at delene passer sammen")
