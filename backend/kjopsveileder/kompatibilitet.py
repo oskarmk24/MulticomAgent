@@ -53,7 +53,7 @@ def _sokler(p: Produkt) -> list[str]:
     return [re.sub(r"\s+", "", s).upper() for s in p.tekst("socket_type").split(",") if s.strip()]
 
 
-def _minnetyper(p: Produkt) -> set[str]:
+def minnetyper(p: Produkt) -> set[str]:
     return {m.strip().upper() for m in p.tekst("minnetype").split(",") if m.strip()}
 
 
@@ -69,7 +69,7 @@ def cpu_og_hovedkort(cpu: Produkt, hk: Produkt) -> list[Kontrollpunkt]:
 
 def minne_og_hovedkort(ram: Produkt, hk: Produkt) -> list[Kontrollpunkt]:
     punkter: list[Kontrollpunkt] = []
-    a, b = _minnetyper(ram), _minnetyper(hk)
+    a, b = minnetyper(ram), minnetyper(hk)
     if not a or not b:
         punkter.append(_mangler("Minnetype", *(p for p, s in ((ram, a), (hk, b)) if not s)))
     elif a & b:
@@ -91,7 +91,7 @@ def minne_og_hovedkort(ram: Produkt, hk: Produkt) -> list[Kontrollpunkt]:
 
 
 def minne_og_cpu(ram: Produkt, cpu: Produkt) -> list[Kontrollpunkt]:
-    a, b = _minnetyper(ram), _minnetyper(cpu)
+    a, b = minnetyper(ram), minnetyper(cpu)
     if not a or not b or a & b:
         return []  # The board check covers the common case; only report a real conflict here.
     return [_punkt("feil", "Minne og prosessor", f"Minnet er {', '.join(sorted(a))}, men prosessoren støtter bare {', '.join(sorted(b))}.")]

@@ -1,12 +1,14 @@
 """The /chat contract, with a scripted model. Proves the wiring, not how a real model behaves."""
 
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kjopsveileder import api
 from kjopsveileder.katalog import DEMOKATALOG, JsonKatalog
+from kjopsveileder.kontrakt import ProduktkortBlokk
 from kjopsveileder.sprakmodell import Tur, Verktoykall
 
 
@@ -103,6 +105,15 @@ def test_produktkort_far_pris_fra_katalogen_ikke_fra_modellen(klient):
     assert "FINNES-IKKE" in verktoysvar[1].tekst
 
 
+def test_produktkort_sier_nar_pris_og_lager_ble_hentet():
+    # Scraped data is a snapshot, so the card carries the day it was collected.
+    skrapt = JsonKatalog(Path(__file__).parent / "fixtures" / "eval_katalog.json").hent("MC-MB-008")
+    assert ProduktkortBlokk(vare=skrapt.som_vare()).model_dump()["vare"]["data_hentet"] == "2026-11-20"
+    # The made-up demo products have no date, and their cards get none.
+    oppdiktet = JsonKatalog(DEMOKATALOG).hent("MC-MB-008")
+    assert ProduktkortBlokk(vare=oppdiktet.som_vare()).model_dump()["vare"]["data_hentet"] is None
+
+
 def test_kompatibilitet_avgjores_av_regler(klient):
     modell = SkriptetModell([
         [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "MC-MB-001"]})])],
@@ -133,6 +144,8 @@ def test_modellfeil_gir_hoflig_svar_og_ferdig(klient):
     h = hendelser(klient(Krasj()).post("/chat", json={"melding": "Hei"}))
     assert h[-1] == {"type": "ferdig"}
     assert "noe gikk galt" in h[-2]["blokk"]["tekst"]
+    # Marked, so the widget keeps it on screen but does not send it back as the adviser's answer.
+    assert h[-2]["blokk"]["feil"] is True
 
 
 # ---------- guards against a model that does not follow the rules ----------
@@ -488,3 +501,41 @@ def test_hovedkort_som_ikke_ligger_i_handlevogna_erstattes_ikke(klient):
     kort = [e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort"]
     assert kort and all("erstatter" not in k for k in kort)
     assert any("Disse hovedkortene har riktig sokkel" in e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+
+
+def kortblokker(h: list[dict]) -> list[dict]:
+    return [e["blokk"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "produktkort"]
+
+
+def tekstblokker(h: list[dict]) -> str:
+    return "\n".join(e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+
+
+def test_minne_av_feil_type_tilbys_byttet_ut(klient):
+    # LGA 1700 CPU and board fit; the board takes DDR5, the kit in the cart is DDR4.
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-008"), vare("DEMO-RAM-02")]}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Sjekk at delene passer sammen", "kontekst": kontekst}))
+    kort = kortblokker(h)
+    assert [k["vare"]["varenr"] for k in kort] == ["DEMO-RAM-01"]
+    assert kort[0]["erstatter"] == "DEMO-RAM-02" and kort[0]["begrunnelse"] == "DDR5, 32 GB"
+    assert "passer ikke med hovedkortet. Bytt det ut med DDR5-minne" in tekstblokker(h)
+
+
+def test_hovedkortet_byttes_for_minnet_nar_begge_er_feil(klient):
+    # Wrong socket and wrong memory type: which memory fits depends on the new board, so the board comes first.
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001"), vare("DEMO-RAM-02")]}
+    h = hendelser(klient(IngenModell()).post("/chat", json={"melding": "Sjekk at delene passer sammen", "kontekst": kontekst}))
+    kort = kortblokker(h)
+    assert kort and all(k["erstatter"] == "MC-MB-001" for k in kort)
+    assert all(k["vare"]["kategori"] == "Hovedkort" for k in kort)
+
+
+def test_minne_som_ikke_ligger_i_handlevogna_erstattes_ikke(klient):
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-MB-008", "DEMO-RAM-02"]})])],
+        ["Se over.", Tur("Se over.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))
+    kort = kortblokker(h)
+    assert [k["vare"]["varenr"] for k in kort] == ["DEMO-RAM-01"] and "erstatter" not in kort[0]
+    assert "Disse minnesettene er DDR5 og passer" in tekstblokker(h)

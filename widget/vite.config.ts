@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 
@@ -35,7 +35,8 @@ function katalog(): Plugin {
         res.setHeader("Cache-Control", "no-store");
         // Cases are left out, as in the backend: the data has no measurements to check them by.
         const produkter = JSON.parse(readFileSync(sti, "utf-8")).filter((p: { kategori: string }) => p.kategori !== "Kabinett");
-        res.end(JSON.stringify({ kilde: sti.split("/").pop(), produkter }));
+        // basename, not split("/"): on Windows the path uses backslashes.
+        res.end(JSON.stringify({ kilde: basename(sti), produkter }));
       });
     },
   };

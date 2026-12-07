@@ -13,6 +13,8 @@ class Vare(BaseModel):
     url: Optional[str] = None
     lagerstatus: Optional[str] = None
     antall: Optional[int] = None
+    # The day price and stock status were collected (YYYY-MM-DD), for scraped data that is not live.
+    data_hentet: Optional[str] = None
 
 
 Status = Literal["ok", "feil", "ikke_verifisert"]
@@ -27,6 +29,9 @@ class Kontrollpunkt(BaseModel):
 class TekstBlokk(BaseModel):
     type: Literal["tekst"] = "tekst"
     tekst: str
+    # An error message, not an answer: the widget shows it but leaves it out of the history it
+    # sends back, so the model does not take "noe gikk galt" for its own answer to the question.
+    feil: Optional[bool] = None
 
 
 class ProduktkortBlokk(BaseModel):

@@ -9,10 +9,14 @@ export type ApneDetalj = { inngang: Inngang };
 /** Streamed text continues the last text block, or starts a new one after a card or checklist. */
 function leggTilTekst(blokker: Blokk[], biter: string): Blokk[] {
   const siste = blokker[blokker.length - 1];
-  if (siste?.type === "tekst") return [...blokker.slice(0, -1), { type: "tekst", tekst: siste.tekst + biter }];
+  if (siste?.type === "tekst" && !siste.feil) return [...blokker.slice(0, -1), { type: "tekst", tekst: siste.tekst + biter }];
   return [...blokker, { type: "tekst", tekst: biter }];
 }
 
+/**
+ * What the backend gets of the conversation so far. Error messages stay on screen but are left out:
+ * sent back, the model would take "noe gikk galt" for its answer and not answer the question again.
+ */
 function somHistorikk(meldinger: Melding[]): Tidligere[] {
   return meldinger
     .map((m): Tidligere =>
@@ -21,7 +25,7 @@ function somHistorikk(meldinger: Melding[]): Tidligere[] {
         : {
             rolle: "veileder",
             tekst: m.blokker
-              .map((b) => (b.type === "tekst" ? b.tekst : b.type === "produktkort" ? `[Viste ${b.vare.navn} (${b.vare.varenr})]` : ""))
+              .map((b) => (b.type === "tekst" ? (b.feil ? "" : b.tekst) : b.type === "produktkort" ? `[Viste ${b.vare.navn} (${b.vare.varenr})]` : ""))
               .filter(Boolean)
               .join("\n"),
           },
@@ -74,7 +78,7 @@ export function Panel({ buss, config }: { buss: EventTarget; config: VertConfig 
       oppdaterSiste((s) => ({
         ...s,
         ferdig: true,
-        blokker: [...s.blokker, { type: "tekst", tekst: "Beklager, noe gikk galt. Prøv igjen, eller kontakt kundeservice." }],
+        blokker: [...s.blokker, { type: "tekst", tekst: "Beklager, noe gikk galt. Prøv igjen, eller kontakt kundeservice.", feil: true }],
       }));
     } finally {
       if (avbryt.current === kontroll) settJobber(false);

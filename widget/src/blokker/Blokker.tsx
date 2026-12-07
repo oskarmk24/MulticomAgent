@@ -1,6 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Blokk, Huskepunkt, Kontrollpunkt, Vare, VertConfig } from "../typer";
 
+// "2026-11-20" -> "20.11.2026".
+const dato = (iso: string) => iso.split("-").reverse().join(".");
+
 export const kroner = (n: number) => `${n.toLocaleString("nb-NO").replace(/ /g, " ")},-`;
 
 /** Renders **bold** without innerHTML, so text from the model can never inject markup. */
@@ -77,6 +80,7 @@ export function Produktkort({
           <span class="pris">{kroner(vare.pris)}</span>
           {vare.lagerstatus && <span class="lager"><span class="prikk" aria-hidden="true" />{vare.lagerstatus}</span>}
         </div>
+        {vare.data_hentet && <p class="produktkort-dato">Pris og lager per {dato(vare.data_hentet)}</p>}
         {config.leggIHandlevogn ? (
           <button class="knapp knapp-lime knapp-liten" onClick={leggTil} disabled={lagtTil === "jobber" || lagtTil === "ja"}>
             {knappetekst}

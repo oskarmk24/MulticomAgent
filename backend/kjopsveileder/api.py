@@ -67,7 +67,7 @@ async def chat(
                 yield f"data: {h.model_dump_json(exclude_none=True)}\n\n"
         except Exception:
             logg.exception("Feil under svar")
-            feil = BlokkHendelse(blokk=TekstBlokk(tekst="Beklager, noe gikk galt hos oss. Prøv igjen om litt, eller kontakt kundeservice."))
+            feil = BlokkHendelse(blokk=TekstBlokk(tekst="Beklager, noe gikk galt hos oss. Prøv igjen om litt, eller kontakt kundeservice.", feil=True))
             yield f"data: {feil.model_dump_json()}\n\n"
             yield f"data: {json.dumps(FerdigHendelse().model_dump())}\n\n"
 
