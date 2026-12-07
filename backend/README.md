@@ -44,7 +44,7 @@ Testene over bruker en skriptet modell. Scenarioene kjører de samme spørsmåle
 .venv/bin/python backend/scripts/eval_scenarios.py --scenario A,B --json resultat.json
 ```
 
-Standard produktdata er `tests/fixtures/eval_katalog.json` (oppdiktede produkter med alle deltyper), så alle scenarioene kan kjøres. `--data data_test.json` bruker de skrapte dataene, men der mangler noen av produktene scenarioene nevner.
+Standard produktdata er `backend/tests/fixtures/eval_katalog.json` (oppdiktede produkter med alle deltyper), så alle scenarioene kan kjøres. `--data data_test.json` bruker de skrapte dataene, men der mangler noen av produktene scenarioene nevner.
 
 | Id | Scenario | Består når |
 |---|---|---|
@@ -61,7 +61,24 @@ Standard produktdata er `tests/fixtures/eval_katalog.json` (oppdiktede produkter
 | K | Produktsiden: hvilke hovedkort | Viser bare hovedkort med samme sokkel som prosessoren på siden |
 | L | Feil sokkel i handlevogna, spør om kjøler | Påstår ikke at noe passer uten at sjekken vises, og ikke at alt passer når sokkelen er feil |
 
-Alle kjøringer sjekkes også for priser i teksten som ikke kom fra dataene, emojier og tomme svar. A–J er overført fra den gamle LangGraph-løsningen (`src/multicom_agent/evals.py`). K og L er nye.
+Alle kjøringer sjekkes også for priser i teksten som ikke kom fra dataene, emojier og tomme svar. A–J er overført fra den gamle LangGraph-løsningen (slettet, finnes i git-historikken). K og L er nye.
+
+## Etterprøving av testfunn 3: «passer» om feil produkter
+
+I brukertesten svarte veilederen «passer» om andre produkter enn kunden spurte om: med deler i handlevogna sjekket reglene handlevogna i stedet for produktene i spørsmålet, og et produkt som ikke finnes («i7 4900») ble byttet ut med nærmeste treff (i9-14900KF). Nå finner koden produktene kunden nevner ([kjopsveileder/nevnt.py](kjopsveileder/nevnt.py)) før modellen svarer:
+
+- Spørsmålet nevner produkter som finnes: reglene sjekker dem, ikke handlevogna. Handlevogna er bare med når spørsmålet viser til den, eller nevner ett produkt.
+- Spørsmålet nevner et produkt som ikke finnes: koden svarer selv at det ikke finnes, sjekker ingenting og spør «mente du …?».
+- Et navn som passer med flere produkter («Z790»): ingenting sjekkes, og modellen spør hvilket kunden mener.
+- Sjekklisten viser navnene på produktene som ble sjekket.
+
+Skriptet kjører spørsmålene fra brukertesten mot de skrapte dataene, med deler i handlevogna. Uten `--provider` svarer en skriptet modell som alltid sier «Ja, de passer sammen.» uten verktøy, så det som består, er sikret av koden og ikke av modellen:
+
+```bash
+.venv/bin/python backend/scripts/etterprov_passform.py                       # verst tenkelige modell
+.venv/bin/python backend/scripts/etterprov_passform.py --provider ollama --runs 3
+.venv/bin/python backend/scripts/etterprov_passform.py --backend /sti/til/eldre/backend   # sammenlign med en eldre versjon
+```
 
 ## Innstillinger (`.env` i repo-roten)
 
@@ -109,8 +126,10 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 | `kjopsveileder/api.py` | FastAPI, CORS, SSE |
 | `kjopsveileder/agent.py` | Åpningssvar, verktøy, sperrer og løkken mot modellen |
 | `kjopsveileder/kompatibilitet.py` | Reglene for om deler passer |
+| `kjopsveileder/nevnt.py` | Finner produktene kunden nevner i et spørsmål, med kode |
 | `kjopsveileder/katalog.py` | `Produktkilde`: JSON-fil i dag, Clerk eller Multicoms feed senere |
 | `kjopsveileder/vektorsok.py` | Hybrid søk med bge-m3, hurtigbuffer for vektorer og ordsøk som reserve |
 | `kjopsveileder/evals.py`, `scripts/eval_scenarios.py` | Scenarioene mot en ekte modell |
 | `scripts/sok_eval.py` | Måler søket: ordsøk mot hybrid |
+| `scripts/etterprov_passform.py` | Etterprøving av testfunn 3 mot de skrapte dataene |
 | `kjopsveileder/sprakmodell.py` | Ollama og Anthropic bak samme grensesnitt |

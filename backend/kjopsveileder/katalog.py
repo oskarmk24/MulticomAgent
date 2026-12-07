@@ -63,8 +63,27 @@ class Produkt:
         return {"varenr": self.id, "navn": self.navn, "kategori": self.kategori, "pris": self.pris, "spesifikasjoner": spes}
 
 
+def navneord(tekst: str) -> set[str]:
+    """Whole words of a product name, so "Ryzen 7" does not match "Ryzen 5 7600X" through the 7 in 7600X."""
+    return {o for o in re.split(r"[\s,\-/()]+", (tekst or "").lower()) if o}
+
+
+def ord_passer(ord_: str, navneord_: str) -> bool:
+    """A word the customer wrote matches a word in a product name. A model code that ends in its
+    number may leave out the letters after it ("14900" matches 14900K and 14900KF), but nothing
+    else: "4900" is not 14900K, and "14600K" is not 14600KF."""
+    if ord_ == navneord_:
+        return True
+    rest = navneord_[len(ord_):]
+    return ord_[-1:].isdigit() and navneord_.startswith(ord_) and rest.isalpha()
+
+
 class Produktkilde(Protocol):
     def hent(self, varenr: str, navn: Optional[str] = None) -> Optional[Produkt]: ...
+
+    def med_ord(self, ord_: set[str]) -> list[Produkt]:
+        """Products whose name has every word (see ord_passer). A product feed would do this with an exact-match query."""
+        ...
 
     def sok(
         self,
@@ -113,6 +132,16 @@ class JsonKatalog:
             if len(treff) == 1:
                 return treff[0]
         return None
+
+    def med_ord(self, ord_: set[str]) -> list[Produkt]:
+        if not ord_:
+            return []
+        ut = []
+        for p in self.produkter:
+            navn = navneord(p.navn)
+            if all(any(ord_passer(o, n) for n in navn) for o in ord_):
+                ut.append(p)
+        return ut
 
     def sok(
         self,

@@ -6,16 +6,17 @@ The fake turns text into character-trigram counts: crude, but like a real model 
 
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from kjopsveileder.agent import Vist, _utfor
-from kjopsveileder.katalog import REPO, JsonKatalog
+from kjopsveileder.katalog import JsonKatalog
 from kjopsveileder.sprakmodell import Verktoykall
 from kjopsveileder.vektorsok import HybridKatalog
 
-EVAL = REPO / "tests" / "fixtures" / "eval_katalog.json"
+EVAL = Path(__file__).parent / "fixtures" / "eval_katalog.json"
 
 
 class TrigramEmbedder:

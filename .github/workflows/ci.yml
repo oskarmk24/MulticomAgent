@@ -7,27 +7,73 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
+  backend:
+    name: Backend (tester og lint)
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: backend
     steps:
     - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
+    - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
         cache: "pip"
+        cache-dependency-path: backend/requirements.txt
 
     - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      run: pip install -r requirements.txt ruff
 
-    - name: Check GLOSSARY.md domain vocabulary compliance
-      run: |
-        python scripts/check_glossary.py
+    - name: Lint
+      run: ruff check . --select F,E9
 
-    - name: Run test suite
-      run: |
-        pytest tests/
+    # A scripted model and made-up catalogues: no Ollama, API key or scraped data needed.
+    - name: Run tests
+      run: pytest
+
+  skraper:
+    name: Skraper (tester)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/multicom_scraper
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        cache: "pip"
+        cache-dependency-path: tools/multicom_scraper/requirements.txt
+
+    - name: Install dependencies
+      run: pip install -r requirements.txt ruff
+
+    - name: Lint
+      run: ruff check . --select F,E9
+
+    # Saved pages only: the tests never contact multicom.no.
+    - name: Run tests
+      run: pytest
+
+  widget:
+    name: Widget (typesjekk og bygg)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+        cache: "npm"
+        cache-dependency-path: widget/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Type-check and build
+      run: npm run build

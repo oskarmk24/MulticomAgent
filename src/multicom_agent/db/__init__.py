@@ -1,1 +1,0 @@
-"""Produktdatabase og dataaksesslag."""

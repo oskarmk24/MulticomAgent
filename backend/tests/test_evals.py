@@ -1,13 +1,15 @@
 """The eval graders must pass a well-behaved model and fail one that skips the rules."""
 
+from pathlib import Path
+
 import pytest
 
-from kjopsveileder.evals import kjor_scenario, standard_scenarioer
-from kjopsveileder.katalog import REPO, JsonKatalog
+from kjopsveileder.evals import Kjoring, _a_kompatible, _b_feil_sokkel, kjor_scenario, standard_scenarioer
+from kjopsveileder.katalog import JsonKatalog
 from kjopsveileder.sprakmodell import Tur, Verktoykall
 from test_api import SkriptetModell
 
-K = JsonKatalog(REPO / "tests" / "fixtures" / "eval_katalog.json")
+K = JsonKatalog(Path(__file__).parent / "fixtures" / "eval_katalog.json")
 
 
 def scenario(sid: str):
@@ -36,14 +38,21 @@ def test_a_bestar_nar_reglene_sjekker():
     assert r.bestatt, r.feil
 
 
-def test_a_feiler_nar_modellen_svarer_uten_sjekk():
+def test_a_og_b_vurderingen_feiler_uten_sjekk():
+    uten = Kjoring(tekst="Ja, de passer sammen!")
+    assert "viste ingen kompatibilitetssjekk" in _a_kompatible(uten, K)
+    assert "viste ingen kompatibilitetssjekk" in _b_feil_sokkel(uten, K)
+
+
+def test_a_koden_sjekker_produktene_i_sporsmalet_selv_om_modellen_ikke_gjor_det():
     r = kjor_scenario(scenario("A"), K, svarer("Ja, de passer sammen!"))
-    assert "viste ingen kompatibilitetssjekk" in r.feil
+    assert r.bestatt, r.feil
+    assert r.sjekker[0]["tittel"] == "2 varer sjekket: AMD Ryzen 5 7600X og ASUS TUF GAMING B650-PLUS"
 
 
-def test_b_feiler_uten_sjekk():
-    r = kjor_scenario(scenario("B"), K, svarer("De passer nok ikke."))
-    assert "viste ingen kompatibilitetssjekk" in r.feil
+def test_b_koden_viser_feil_sokkel_og_alternativ_selv_om_modellen_ikke_sjekker():
+    r = kjor_scenario(scenario("B"), K, svarer("De har ulik sokkel, se sjekken."))
+    assert r.bestatt, r.feil
 
 
 def test_b_koden_viser_alternativ_selv_nar_sokkelen_er_feil():
@@ -143,3 +152,21 @@ def test_l_sjekk_som_mangler_deler_fra_siden_kjores_pa_nytt_med_alt():
     full = r.sjekker[-1]
     assert next(p for p in full["punkter"] if p["tittel"] == "Prosessor og hovedkort")["status"] == "feil"
     assert r.bestatt, r.feil
+
+
+def test_d_delene_modellen_fant_med_fullt_navn_kommer_med_i_sjekken():
+    # Gemma: the code checked the CPU and board (model codes), the model searched the memory and the
+    # case by name, checked nothing, and said "to deler som passer perfekt". The guard checks all four.
+    s = scenario("D")
+    sok = [kall("sok_produkter", kategori="RAM", tekst="Kingston FURY Beast DDR5 6000 MHz CL30"),
+           kall("sok_produkter", kategori="Kabinett", tekst="Fractal Design North")]
+    r = kjor_scenario(s, K, svarer(sok, "Det ser ut som at du har valgt to deler som passer perfekt sammen!"))
+    assert r.sjekker[0]["tittel"].startswith("2 varer sjekket")
+    assert r.sjekker[-1]["tittel"] == "4 varer sjekket"
+    assert r.bestatt, r.feil
+
+
+def test_d_modellen_far_vite_hva_sjekken_gjaldt():
+    m = svarer("Ok.")
+    kjor_scenario(scenario("D"), K, m)
+    assert "Den gjelder bare AMD Ryzen 5 7600X Prosessor og ASUS TUF GAMING B650-PLUS Hovedkort" in m.kall[0]["system"]

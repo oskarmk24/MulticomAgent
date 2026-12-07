@@ -44,11 +44,14 @@ htmlcov/
 .cache/
 # Real product data collected from multicom.no. Generated locally, never committed.
 # Create it with: cd tools/multicom_scraper && python scraper.py && python export_produkter.py  (see tools/multicom_scraper/README.md)
-# Use it with:    PRODUKTDATA_PATH=data_test.json streamlit run app.py
+# The backend uses it automatically when it exists (backend/kjopsveileder/katalog.py).
 data_test.json
 
 # Scraper output (tools/multicom_scraper). Raw data, regenerate with the scraper.
 tools/multicom_scraper/*.csv
+# Course report and lecturer feedback: they hold the group's names and UiA addresses
 MAIN IS-219 Oppgave Multicom.pdf
+MAIN IS-219 Oppgave Multicom.md
+Tilbakemelding MulticomProsjekt.md
 rapport/kapittel-5-implementasjon.md
 .claude/launch.json

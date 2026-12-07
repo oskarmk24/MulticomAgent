@@ -50,7 +50,7 @@ SPORRINGER = {
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data", type=Path, default=REPO / "tests" / "fixtures" / "eval_katalog.json")
+    p.add_argument("--data", type=Path, default=REPO / "backend" / "tests" / "fixtures" / "eval_katalog.json")
     a = p.parse_args(argv)
 
     sporringer = SPORRINGER.get(a.data.name)
