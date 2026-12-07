@@ -146,13 +146,13 @@ def synlig_tekst(h: list[dict]) -> str:
 
 
 def test_verktoykall_skrevet_som_tekst_skjules_og_utfores(klient):
-    tekst = 'Disse passer sokkelen:\n\nvis_produkter(produkter=[{"varenr": "DEMO-KJ-01", "begrunnelse": "LGA 1700"}])'
+    tekst = 'Her er en kjøler med riktig sokkel:\n\nvis_produkter(produkter=[{"varenr": "DEMO-KJ-01", "begrunnelse": "LGA 1700"}])'
     biter = [tekst[i : i + 7] for i in range(0, len(tekst), 7)]  # streamed in small pieces
     modell = SkriptetModell([[*biter, Tur(tekst, [])]])
     h = hendelser(klient(modell).post("/chat", json={"melding": "Hvilken kjøler?"}))
 
     assert "vis_produkter" not in synlig_tekst(h)
-    assert "Disse passer sokkelen:" in synlig_tekst(h)
+    assert "Her er en kjøler med riktig sokkel:" in synlig_tekst(h)
     assert blokktyper(h) == ["produktkort"]
     assert len(modell.kall) == 1  # no extra round for a model that cannot call tools
 
@@ -187,20 +187,20 @@ def test_samme_sjekk_vises_bare_en_gang(klient):
 
 def test_tekst_som_gjentar_forrige_runde_vises_bare_en_gang(klient):
     modell = SkriptetModell([
-        ["Ja, de ", "passer.\n\n", Tur("Ja, de passer.\n\n", [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "MC-MB-007"}]})])],
-        ["Ja, de pas", "ser.", Tur("Ja, de passer.", [])],
+        ["Ja, jeg fant ", "et hovedkort.\n\n", Tur("Ja, jeg fant et hovedkort.\n\n", [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "MC-MB-007"}]})])],
+        ["Ja, jeg fant et hoved", "kort.", Tur("Ja, jeg fant et hovedkort.", [])],
     ])
     h = hendelser(klient(modell).post("/chat", json={"melding": "Passer de?"}))
-    assert synlig_tekst(h).count("Ja, de passer.") == 1
+    assert synlig_tekst(h).count("Ja, jeg fant et hovedkort.") == 1
 
 
 def test_ny_tekst_etter_en_gjentakelse_vises(klient):
     modell = SkriptetModell([
-        ["Ja, de passer.", Tur("Ja, de passer.", [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "MC-MB-007"}]})])],
-        ["Ja, de passer. ", "Vil du se kjølere?", Tur("Ja, de passer. Vil du se kjølere?", [])],
+        ["Ja, jeg fant et hovedkort.", Tur("Ja, jeg fant et hovedkort.", [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "MC-MB-007"}]})])],
+        ["Ja, jeg fant et hovedkort. ", "Vil du se kjølere?", Tur("Ja, jeg fant et hovedkort. Vil du se kjølere?", [])],
     ])
     tekst = synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Passer de?"})))
-    assert tekst.count("Ja, de passer.") == 1
+    assert tekst.count("Ja, jeg fant et hovedkort.") == 1
     assert tekst.endswith("Vil du se kjølere?")
 
 
@@ -218,8 +218,8 @@ def test_modellens_sjekk_av_to_kjolere_sjekker_begge_og_spor_ikke_om_hovedkort(k
 
 
 def test_nesten_lik_setning_i_neste_runde_vises_ikke(klient):
-    forste = "Ja, jeg fant en Noctua-kjøler som passer til prosessoren din. "
-    andre = "Ja, jeg fant to Noctua-kjølere som passer til prosessoren din. Den ene er bekreftet."
+    forste = "Ja, jeg fant en Noctua-kjøler med god kjøleevne til prosessoren din. "
+    andre = "Ja, jeg fant to Noctua-kjølere med god kjøleevne til prosessoren din. Den ene er bekreftet."
     modell = SkriptetModell([
         [forste, Tur(forste, [Verktoykall("1", "vis_produkter", {"produkter": [{"varenr": "DEMO-KJ-01"}]})])],
         [andre[:20], andre[20:], Tur(andre, [])],
@@ -231,7 +231,7 @@ def test_nesten_lik_setning_i_neste_runde_vises_ikke(klient):
 
 
 def test_desimaltall_deler_ikke_setninger(klient):
-    tekst_inn = "Den går opp til 6.0GHz. Den passer."
+    tekst_inn = "Den går opp til 6.0GHz. Den er rask."
     modell = SkriptetModell([[tekst_inn[:18], tekst_inn[18:], Tur(tekst_inn, [])]])
     assert synlig_tekst(hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))) == tekst_inn
 
@@ -372,3 +372,97 @@ def test_sporsmal_uten_produktnavn_sjekker_fortsatt_handlevogna(klient):
     h = hendelser(klient(modell).post("/chat", json={"melding": "Passer delene mine sammen?", "kontekst": kontekst}))
     [sjekk] = sjekkene(h)
     assert sjekk["tittel"] == "3 varer sjekket: Intel Core i9-14900K Prosessor, ASUS TUF GAMING B650-PLUS og Demo FURY 32GB DDR5"
+
+
+# ---------- the model's text may not contradict the rules (report 6.3, first improvement) ----------
+
+from kjopsveileder.agent import er_pastand_om_passform  # noqa: E402
+
+
+@pytest.mark.parametrize("setning", [
+    "Ja, de passer sammen.",
+    "Det ser ut som at du har valgt to deler som passer perfekt sammen!",
+    "Begge disse modellene er kompatible med CPU-en din.",
+    "De fleste skjermkort passer så lenge hovedkortet har PCIe-spor.",  # user test, finding 4
+    "Kjøleren passer med hovedkortet ditt.",
+])
+def test_pastander_om_passform(setning):
+    assert er_pastand_om_passform(setning)
+
+
+@pytest.mark.parametrize("setning", [
+    "Dessverre passer disse delene ikke sammen.",
+    "Prosessoren og hovedkortet er inkompatible.",
+    "Jeg har funnet tre prosessorer som passer godt inn i prisklassen.",
+    "Begge er kraftige prosessorer som passer godt til ulike oppgaver.",
+    "Jeg kan ikke bekrefte at kjøleren passer.",
+    "Hvilken Z790 mener du?",
+])
+def test_ikke_pastander_om_passform(setning):
+    assert not er_pastand_om_passform(setning)
+
+
+def test_pastand_som_motsier_sjekken_vises_ikke(klient):
+    # The scripted worst case: "Ja, de passer sammen." right under a checklist that says no.
+    modell = SkriptetModell([["Ja, de passer sammen. ", "Si fra om du vil ha hjelp.", Tur("Ja, de passer sammen. Si fra om du vil ha hjelp.", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-001")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer delene mine sammen?", "kontekst": kontekst}))
+
+    assert "passer sammen" not in synlig_tekst(h)
+    assert "Si fra om du vil ha hjelp." in synlig_tekst(h)
+    tekster = [e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst"]
+    assert any("passer ikke med prosessoren" in t for t in tekster)  # the code says it
+    assert not any("fant ikke et godt svar" in t for t in tekster)
+
+
+def test_pastand_som_sjekken_stotter_vises(klient):
+    modell = SkriptetModell([["Ja, de passer sammen.", Tur("Ja, de passer sammen.", [])]])
+    kontekst = {"inngang": "handlevogn", "handlevogn": [vare("MC-CPU-008"), vare("MC-MB-007")]}
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Passer delene mine sammen?", "kontekst": kontekst}))
+    assert "Ja, de passer sammen." in synlig_tekst(h)
+
+
+def test_pastand_for_sjekken_holdes_tilbake_til_sjekken_er_ferdig(klient):
+    # The model claims fit and calls the check in the same turn; the check says no.
+    modell = SkriptetModell([
+        ["Ja, de passer. ", Tur("Ja, de passer. ", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "MC-MB-001"]})])],
+        ["Se sjekken.", Tur("Se sjekken.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))
+    assert "Ja, de passer." not in synlig_tekst(h)
+    assert "Se sjekken." in synlig_tekst(h)
+
+
+def test_pastand_slippes_etter_sjekken_nar_den_stemmer(klient):
+    modell = SkriptetModell([
+        ["Ja, de passer sammen. ", Tur("Ja, de passer sammen. ", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "MC-MB-007"]})])],
+        ["Se sjekken.", Tur("Se sjekken.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))
+    typer = [e["type"] if e["type"] != "blokk" else e["blokk"]["type"] for e in h]
+    assert "Ja, de passer sammen." in synlig_tekst(h)
+    assert typer.index("kompatibilitet") < typer.index("tekst_delta")  # held until the check was shown
+
+
+def test_pastand_uten_regel_vises_ikke_og_kunden_far_vite_hvorfor(klient):
+    # User test, finding 4: the model's own judgement where no rule exists.
+    tekst = "De fleste skjermkort passer så lenge hovedkortet har PCIe-spor."
+    h = hendelser(klient(SkriptetModell([[tekst, Tur(tekst, [])]])).post("/chat", json={"melding": "Passer et skjermkort?"}))
+    assert "skjermkort passer" not in synlig_tekst(h)
+    assert any("har reglene våre ikke sjekket" in e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+
+
+def test_pastand_nar_sjekken_bare_er_usikker_vises_ikke(klient):
+    modell = SkriptetModell([
+        [Tur("", [Verktoykall("1", "sjekk_kompatibilitet", {"varenr": ["MC-CPU-008", "UKJENT-1"]})])],
+        ["Ja, de passer sammen.", Tur("Ja, de passer sammen.", [])],
+    ])
+    h = hendelser(klient(modell).post("/chat", json={"melding": "Hei"}))
+    assert "passer sammen." not in synlig_tekst(h)
+    assert any("kunne ikke bekrefte" in e["blokk"]["tekst"] for e in h if e["type"] == "blokk" and e["blokk"]["type"] == "tekst")
+
+
+def test_passer_om_budsjett_og_bruk_vises_uten_sjekk(klient):
+    tekst = "Jeg har funnet tre prosessorer som passer godt inn i prisklassen."
+    h = hendelser(klient(SkriptetModell([[tekst, Tur(tekst, [])]])).post("/chat", json={"melding": "Hva får jeg for 3000 kr?"}))
+    assert tekst in synlig_tekst(h)

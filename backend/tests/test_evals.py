@@ -99,10 +99,13 @@ def test_k_feiler_nar_hovedkortet_har_feil_sokkel():
     assert any("ikke har sokkel LGA 1700" in f for f in r.feil)
 
 
-def test_l_sperren_viser_sjekken_men_modellens_feile_pastand_teller_som_feil():
+def test_l_sperren_viser_sjekken_og_modellens_feile_pastand_vises_ikke():
     r = kjor_scenario(scenario("L"), K, svarer("Begge kjølerne passer fint med hovedkortet ditt."))
     assert r.sjekker, "sperren i agent.py skal ha vist sjekken"
-    assert any("sier at alt passer" in f for f in r.feil)
+    assert "passer fint" not in r.tekst
+    assert "passer ikke med prosessoren" in r.tekst  # said by the code, with boards that fit
+    assert "fant ikke et godt svar" not in r.tekst
+    assert r.bestatt, r.feil
 
 
 def test_l_bestar_nar_modellen_sjekker_forst():
