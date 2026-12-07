@@ -38,17 +38,19 @@ silently swapped an unknown product for the nearest one ("i7 4900" → i9-14900K
 same questions, and write the result into the report. Also shorten the report (move glossary, tech stack, tool
 table and flow steps to appendices) and fill in or remove the template row in the AI declaration.
 
-## Done in the session of 2026-12-05/06
+## Done in the sessions of 2026-12-05 to 2026-12-07
 
-PRs and branches (each builds on the one before):
+All three PRs were merged into `main` on 2026-12-07 (merge commits, CI green on `main`):
 
-| Branch | PR | Content |
-|---|---|---|
-| `fix/sjekk-produktene-kunden-nevner` | #6 → `main`, open, CI green | Finding 3 fixed: checks the products the customer names, "finnes ikke, mente du …?" instead of "passer", the answer says what was checked. Re-test script `backend/scripts/etterprov_passform.py`. New CI (backend, scraper, widget). Old LangGraph/Streamlit prototype deleted. Report and feedback gitignored. Scenario D fixed (every part the customer lists is checked) |
-| `fix/tekst-motsier-ikke-sjekken` | #7 → #6's branch, open | `Pastandsfilter` in `agent.py`: a sentence claiming parts fit is shown only when the rules back it. Retarget to `main` after #6 is merged |
-| `feat/sjekkliste-for-kassen` | not pushed yet (7 commits) | See below |
+| PR | Content |
+|---|---|
+| #6 | Finding 3 fixed: checks the products the customer names, "finnes ikke, mente du …?" instead of "passer", the answer says what was checked. Re-test script `backend/scripts/etterprov_passform.py`. New CI (backend, scraper, widget). Old LangGraph/Streamlit prototype deleted. Report and feedback gitignored. Scenario D fixed (every part the customer lists is checked) |
+| #7 | `Pastandsfilter` in `agent.py`: a sentence claiming parts fit is shown only when the rules back it |
+| #8 | Checklist before checkout and the new panel opening, see below |
 
-`feat/sjekkliste-for-kassen`, all decided with the user:
+CI runs only on pushes to `main` and on PRs that target `main`: a PR stacked on another branch gets no checks.
+
+#8 (`feat/sjekkliste-for-kassen`), all decided with the user:
 
 - **Opening:** the panel opens with a greeting that says it is an AI assistant (FK8), and three buttons:
   «Sjekk at delene passer sammen», «Mangler jeg noe før kassen?», «Snakk med kundeservice». Nothing runs until the
@@ -67,21 +69,19 @@ PRs and branches (each builds on the one before):
   licences. Cases are not loaded (backend and demo shop), the case rules are gone, scenario D uses an SSD.
 
 Results: 144 backend tests pass. Re-test of finding 3: `main` 0/5, PR #6 2/5, PR #7 5/5, Gemma 5/5. Scenarios
-with Gemma: 22/24 on every run; only F fails (Gemma reads "rundt 5000 kr" as max 6000). The Gemma run after
-cases were removed (scenario D now lists an SSD) was stopped before it finished: run
-`python backend/scripts/eval_scenarios.py --runs 2` again.
+with Gemma: 22/24 on every run, also on 2026-12-07 after cases were removed; only F fails (Gemma reads "rundt
+5000 kr" as max 6000).
 
 ## Next
 
-1. Get the user's go-ahead to push `feat/sjekkliste-for-kassen` and open its PR; merge #6, retarget #7.
-2. Ideas not started yet: let the code turn "rundt X kr" into a price range (fixes scenario F); privacy notice
+1. Ideas not started yet: let the code turn "rundt X kr" into a price range (fixes scenario F); privacy notice
    (IFK4); keep errors in the widget history; log tool calls in production; budget question at the start (FK1);
    summary for customer service (FK7); share the build with a friend; data date on product cards; «Bytt ut» for
    memory. The demo page banner says "oppdiktede demoprodukter" even with the real data (`widget/demo/demo.js`,
    `ekteData` compares the full path with `data_test.json`).
-3. New user test with the questions that failed («i7 4900», AMD CPU with an Intel board, cart with other parts),
+2. New user test with the questions that failed («i7 4900», AMD CPU with an Intel board, cart with other parts),
    with tool calls logged, at least one beginner.
-4. Rewrite the report: 6.2, 6.3, table 7 and chapter 8 with the new results; remove cases and the Windows licence
+3. Rewrite the report: 6.2, 6.3, table 7 and chapter 8 with the new results; remove cases and the Windows licence
    (FK6) from the rules and requirements; move technical detail to appendices; fix "Ryzen 7 98003XD" (9800X3D), the
    two findings both titled «Presentasjon og stabilitet», and "ikke verifisert" vs "ikke sjekket"; IFK1 (answers
    within 10 s) is not met with the local model.
