@@ -109,7 +109,7 @@ Tjenesten lagrer ingen samtaler. Widgeten sender historikken med hver melding, s
 |---|---|
 | Åpningen: en hilsen som sier at det er en KI-assistent (FK8), og knapper. Ingenting sjekkes før kunden velger | Forstår spørsmålet og velger verktøy |
 | Knappene i handlevogna: «Sjekk at delene passer sammen», «Mangler jeg noe før kassen?» og «Snakk med kundeservice» (ingen modell, svarer straks) | |
-| Hele sjekken av handlevogna og forslag til riktig hovedkort. Ligger hovedkortet som ikke passer i handlevogna, får forslagene knappen «Bytt ut» (krever `fjernFraHandlevogn` på nettsiden) | Skriver den korte forklaringen |
+| Hele sjekken av handlevogna, og forslag til riktig hovedkort eller minne. Ligger delen som ikke passer i handlevogna, får forslagene knappen «Bytt ut» (krever `fjernFraHandlevogn` på nettsiden). Er både sokkel og minnetype feil, kommer hovedkortet først, fordi minnet som passer avhenger av hovedkortet | Skriver den korte forklaringen |
 | Om deler passer (`kompatibilitet.py`): ok / feil / ikke sjekket, aldri gjetting | Velger hvilke produkter som skal vises |
 | Pris, lager og navn på produktkortene, hentet fra katalogen | |
 | Ønske om et menneske gir tilbud om kundeservice | |

@@ -16,7 +16,7 @@ from typing import AsyncIterator, Callable, Optional
 
 from .katalog import KATEGORIER, Produkt, Produktkilde, navneord
 from .for_kassen import huskeliste, huskeliste_trinn, kjoler_medfolger
-from .kompatibilitet import Resultat, kortnavn, sjekk_bygg
+from .kompatibilitet import Resultat, kortnavn, minne_og_cpu, minne_og_hovedkort, minnetyper, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
     ChatForesporsel,
@@ -177,7 +177,7 @@ def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
     hendelser: list[Hendelse] = [TrinnHendelse(tekst="Henter delene i handlevogna")]
     hendelser += [TrinnHendelse(tekst=t) for t in _sjekkens_trinn(res)]
     hendelser.append(BlokkHendelse(blokk=kompatibilitet_blokk(res)))
-    alternativer, _ = _riktig_sokkel(res, katalog, Vist(handlevogn={p.id for p in produkter}))
+    alternativer, _ = _bytt_ut(res, katalog, Vist(handlevogn={p.id for p in produkter}))
     hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
     # What the build lacks is one tap away, not shown on top of the check.
     if huskeliste(produkter):
@@ -325,6 +325,55 @@ def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[li
     ]
     til_modellen = f" Kunden har allerede fått vist hovedkort med riktig sokkel: {', '.join(p.navn for p in alternativer)}. Ikke vis dem på nytt."
     return hendelser, til_modellen
+
+
+def _riktig_minne(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
+    """When the memory is the wrong type for the motherboard or the CPU, show memory that fits both,
+    the same size as the customer's first. Every suggestion passes the same rules, so a swap never
+    trades one conflict for another (too many modules for the board's slots, say)."""
+    ram = [p for p in res.sjekket if p.kategori == "RAM"]
+    feil = {pk.tittel for pk in res.punkter if pk.status == "feil"} & {"Minnetype", "Minne og prosessor"}
+    if len(ram) != 1 or not feil:
+        return [], ""  # several kits are alternatives the customer is choosing between, not one to swap
+    ram_ = ram[0]
+    cpu = next((p for p in res.sjekket if p.kategori == "CPU"), None)
+    hk = next((p for p in res.sjekket if p.kategori == "Hovedkort"), None)
+    krav = [minnetyper(x) for x in (hk, cpu) if x and minnetyper(x)]
+    typer = set.intersection(*krav) if krav else set()
+    if not typer:
+        return [], ""
+    typ = max(typer)  # DDR5 before DDR4 when both fit
+
+    def passer(p: Produkt) -> bool:
+        punkter = (minne_og_hovedkort(p, hk) if hk else []) + (minne_og_cpu(p, cpu) if cpu else [])
+        return all(pk.status != "feil" for pk in punkter)
+
+    treff = [p for p in katalog.sok(kategori="RAM", minnetype=typ, antall=12) if p.id not in vist.kort and p.id != ram_.id and passer(p)]
+    treff.sort(key=lambda p: p.tall("ram_gb") != ram_.tall("ram_gb"))  # stable: the search's order within each group
+    alternativer = treff[:2]
+    if not alternativer:
+        return [], ""
+    vist.kort.update(p.id for p in alternativer)
+    vist.dom_vist = True
+    erstatter = ram_.id if ram_.id in vist.handlevogn else None
+    mot = "hovedkortet" if "Minnetype" in feil else "prosessoren"
+    tekst = f"**{ram_.navn}** passer ikke med {mot}. " + (
+        f"Bytt det ut med {typ}-minne:" if erstatter else f"Disse minnesettene er {typ} og passer:"
+    )
+    hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=tekst))]
+    for p in alternativer:
+        gb = p.tall("ram_gb")
+        begrunnelse = f"{typ}, {int(gb)} GB" if gb else typ
+        hendelser.append(BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=begrunnelse, erstatter=erstatter)))
+    til_modellen = f" Kunden har allerede fått vist {typ}-minne som passer: {', '.join(p.navn for p in alternativer)}. Ikke vis dem på nytt."
+    return hendelser, til_modellen
+
+
+def _bytt_ut(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
+    """Parts that fit, for the one that does not. One swap at a time: the motherboard first, since
+    which memory fits depends on the board the customer ends up with."""
+    hendelser, til_modellen = _riktig_sokkel(res, katalog, vist)
+    return (hendelser, til_modellen) if hendelser else _riktig_minne(res, katalog, vist)
 
 
 # The cart's buttons. Pressed, they come back as the customer's message and are answered in code,
@@ -511,7 +560,7 @@ def _sjekk(
         return None, [], resultat + " (Allerede vist for kunden.)"
     vist.sjekker.add(nokkel)
     vist.punkter += res.punkter
-    alternativer, til_modellen = _riktig_sokkel(res, katalog, vist)
+    alternativer, til_modellen = _bytt_ut(res, katalog, vist)
     return "Sjekker at delene passer sammen", [BlokkHendelse(blokk=kompatibilitet_blokk(res)), *alternativer], resultat + til_modellen
 
 
