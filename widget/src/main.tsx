@@ -60,7 +60,7 @@ window.MulticomVeileder = { open, close: () => buss.dispatchEvent(new Event("luk
 
 const standardTekst: Record<Inngang, string> = {
   produkt: "Spør om produktet",
-  handlevogn: "Sjekk at delene passer sammen",
+  handlevogn: "Se over handlevogna",
   generell: "Få hjelp til å velge",
 };
 

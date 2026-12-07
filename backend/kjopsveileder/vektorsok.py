@@ -78,7 +78,6 @@ KATEGORINAVN = {
     "RAM": "minne (RAM)",
     "GPU": "skjermkort / grafikkort (GPU)",
     "PSU": "strømforsyning (PSU)",
-    "Kabinett": "kabinett (PC-kasse)",
     "Kjøler": "prosessorkjøler",
     "SSD": "SSD (lagring)",
     "HDD": "harddisk (HDD, lagring)",

@@ -92,6 +92,7 @@ Skriptet kjører spørsmålene fra brukertesten mot de skrapte dataene, med dele
 | `PRODUKTDATA_PATH` | `data_test.json`, ellers `widget/demo/demokatalog.json` | Katalogen. `data_test.json` er de skrapte dataene fra multicom.no (gitignorert, lages lokalt med skraperen). Finnes den ikke, brukes oppdiktede demoprodukter. Testene bruker alltid demoproduktene |
 | `SOK` | `hybrid` | `hybrid` (embeddings + ordtreff) eller `ord` (bare ordtreff) |
 | `EMBEDDING_MODEL` | `bge-m3` | Embeddingmodell i Ollama. Last ned med `ollama pull bge-m3` |
+| `SJEKK_PAUSE_S` | `0.45` | Pause mellom stegene når kunden trykker på en knapp i handlevogna, så sjekkene vises ett for ett (maks 3 s i alt). `0` slår det av |
 | `TILLATTE_OPPRINNELSER` | `http://localhost:5173` | Hvilke nettsider som får kalle API-et (CORS). I drift: `https://www.multicom.no` |
 
 ## API
@@ -106,18 +107,39 @@ Tjenesten lagrer ingen samtaler. Widgeten sender historikken med hver melding, s
 
 | Avgjøres av kode | Modellen |
 |---|---|
-| Åpningssvar på produktsiden og i handlevogna (ingen modell, svarer straks) | Forstår spørsmålet og velger verktøy |
-| Hele sjekken av handlevogna og forslag til riktig hovedkort | Skriver den korte forklaringen |
+| Åpningen: en hilsen som sier at det er en KI-assistent (FK8), og knapper. Ingenting sjekkes før kunden velger | Forstår spørsmålet og velger verktøy |
+| Knappene i handlevogna: «Sjekk at delene passer sammen», «Mangler jeg noe før kassen?» og «Snakk med kundeservice» (ingen modell, svarer straks) | |
+| Hele sjekken av handlevogna og forslag til riktig hovedkort. Ligger hovedkortet som ikke passer i handlevogna, får forslagene knappen «Bytt ut» (krever `fjernFraHandlevogn` på nettsiden) | Skriver den korte forklaringen |
 | Om deler passer (`kompatibilitet.py`): ok / feil / ikke sjekket, aldri gjetting | Velger hvilke produkter som skal vises |
 | Pris, lager og navn på produktkortene, hentet fra katalogen | |
 | Ønske om et menneske gir tilbud om kundeservice | |
+| Sjekklisten før kassen (`for_kassen.py`): hva bygget i handlevogna mangler | Svarer på oppfølgingsspørsmål om delene som mangler |
 
 Sperrer mot en modell som ikke følger reglene (`agent.py`):
 
 - **Spør kunden om noe passer**, og det finnes minst to deler på siden eller i handlevogna, kjører reglene før modellen svarer, og modellen får resultatet.
 - **Påstår modellen at noe passer** uten at reglene er spurt, kjøres sjekken etterpå og vises for kunden.
 - **Skriver modellen et verktøykall som tekst** (som små lokale modeller gjør), skjules linjen og kallet utføres likevel.
+- **Sier modellen at deler passer** uten at sjekkene i samme svar bekrefter det, vises ikke setningen. Kunden får vite hva reglene fant, eller at det ikke er sjekket.
 - Samme sjekk vises bare én gang per svar.
+
+## Sjekkliste før kassen
+
+Krav FK6 og konseptet «Sjekkliste før kassen» fra rapporten (3.2). Reglene i `kompatibilitet.py` sier om delene passer med hverandre. `for_kassen.py` sier hva delene i handlevogna trenger i tillegg. Den vises når kunden trykker på «Mangler jeg noe før kassen?» eller skriver «mangler jeg noe?». Etter sjekken av handlevogna tilbys den som en knapp, ikke vist med en gang.
+
+Hva som mangler, avhenger av om kunden bygger en ny PC eller oppgraderer en de har: en ny prosessor og et nytt hovedkort til en gammel PC trenger ikke strømforsyning eller lagring. Koden kan ikke vite det, så den spør først («Jeg bygger en ny PC» / «Jeg oppgraderer PC-en min»), med mindre kunden allerede har sagt det i samtalen.
+
+| Punkt | Ny PC | Oppgradering |
+|---|---|---|
+| Kjøler | Mangler, når prosessoren selges uten kjøler («boks uten kjøler»). Kjølere som passer sokkelen foreslås, luftkjølere først | Sjekk selv: kjøleren du har, må støtte sokkelen |
+| Skjermkort | Mangler, når prosessoren ikke har innebygd grafikk («uten integrert grafikkprosessor», Intel F/KF) | Sjekk selv: har du ikke skjermkort fra før, gir den ikke bilde |
+| Minne, lagring, strømforsyning | Mangler, når handlevogna har prosessor og hovedkort, men ikke delen | Bare minne, når hovedkortet er nytt: sjekk at minnet du har, passer det |
+
+Kabinett og Windows-lisens er ikke med. De skrapte dataene har ingen lisenser, og kabinettene mangler målene en sjekk trenger (formfaktor og plass til skjermkort og kjøler). Kabinettene lastes derfor ikke inn, og reglene for kabinett er fjernet.
+
+Ved oppgradering er alt «Sjekk selv», aldri «Mangler»: koden vet ikke hva som står i PC-en fra før. Modellen får beskjed om ikke å si hvilke deler kunden mangler, men å vise til knappen.
+
+Som i kompatibilitetsreglene gjettes det aldri. De skrapte dataene har ikke egne felt for kjøler i esken eller innebygd grafikk, men produktnavnene til Multicom sier det. Sier navnet ingenting, blir punktet «Sjekk selv», ikke «Mangler». Feltene `kjoler_inkludert` og `integrert_grafikk` fra en produktfeed går foran navnet. Huskelisten er en egen blokk og teller ikke mot en påstand om at delene passer: en del som mangler er ikke en del som ikke passer.
 
 ## Filer
 
@@ -126,6 +148,7 @@ Sperrer mot en modell som ikke følger reglene (`agent.py`):
 | `kjopsveileder/api.py` | FastAPI, CORS, SSE |
 | `kjopsveileder/agent.py` | Åpningssvar, verktøy, sperrer og løkken mot modellen |
 | `kjopsveileder/kompatibilitet.py` | Reglene for om deler passer |
+| `kjopsveileder/for_kassen.py` | Sjekklisten før kassen: hva bygget mangler |
 | `kjopsveileder/nevnt.py` | Finner produktene kunden nevner i et spørsmål, med kode |
 | `kjopsveileder/katalog.py` | `Produktkilde`: JSON-fil i dag, Clerk eller Multicoms feed senere |
 | `kjopsveileder/vektorsok.py` | Hybrid søk med bge-m3, hurtigbuffer for vektorer og ordsøk som reserve |

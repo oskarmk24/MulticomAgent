@@ -37,7 +37,7 @@ _SMAORD = {"passer", "med", "og", "eller", "en", "et", "ei", "den", "det", "denn
            "hvilken", "vil", "skal", "ny", "nye", "nytt", "en", "som", "at", "så", "ikke", "dere"}
 # Kinds of part, which the name of a product may or may not contain ("B650-kortet", "7600X Prosessor").
 _GENERISK = {"kort", "kortet", "hovedkort", "hovedkortet", "prosessor", "prosessoren", "cpu", "cpuen", "skjermkort",
-             "skjermkortet", "grafikkort", "grafikkortet", "gpu", "gpuen", "kjøler", "kjøleren", "kabinett", "kabinettet",
+             "skjermkortet", "grafikkort", "grafikkortet", "gpu", "gpuen", "kjøler", "kjøleren",
              "minne", "minnet", "ram", "ramen", "ssd", "ssden", "hdd", "disk", "disken", "strømforsyning", "strømforsyningen",
              "psu", "psuen", "brikke", "brikken", "modell", "modellen", "versjon", "versjonen", "sett", "settet"}
 

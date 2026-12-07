@@ -33,12 +33,38 @@ class ProduktkortBlokk(BaseModel):
     type: Literal["produktkort"] = "produktkort"
     vare: Vare
     begrunnelse: Optional[str] = None
+    # The item number of a part in the cart this one would replace (a motherboard with the right
+    # socket for one that does not fit). The widget then offers "Bytt ut" instead of "Legg i handlevogn".
+    erstatter: Optional[str] = None
 
 
 class KompatibilitetBlokk(BaseModel):
     type: Literal["kompatibilitet"] = "kompatibilitet"
     tittel: str
     punkter: list[Kontrollpunkt]
+
+
+class Huskepunkt(BaseModel):
+    """Something a PC build in the cart lacks. "usikker" when the product data does not say."""
+
+    alvor: Literal["mangler", "usikker"]
+    tittel: str
+    forklaring: str
+    kategori: Optional[str] = None  # the kind of part that is missing, if it is a part
+
+
+class HuskelisteBlokk(BaseModel):
+    """The checklist before checkout (FK6): kept apart from the compatibility check, because a
+    missing part is not a part that does not fit."""
+
+    type: Literal["huskeliste"] = "huskeliste"
+    tittel: str
+    punkter: list[Huskepunkt]
+    kort: list[ProduktkortBlokk] = []  # parts that would fill a gap, e.g. coolers for the socket
+    sporsmal: list[str] = []  # follow-up questions about the missing parts
+    # Folded to one line unless the customer asked for it ("mangler jeg noe?"): after the cart
+    # check, the full list on top of everything else was too much at once.
+    apen: bool = False
 
 
 class ForslagBlokk(BaseModel):
@@ -52,7 +78,7 @@ class KundeserviceBlokk(BaseModel):
 
 
 Blokk = Annotated[
-    Union[TekstBlokk, ProduktkortBlokk, KompatibilitetBlokk, ForslagBlokk, KundeserviceBlokk],
+    Union[TekstBlokk, ProduktkortBlokk, KompatibilitetBlokk, HuskelisteBlokk, ForslagBlokk, KundeserviceBlokk],
     Field(discriminator="type"),
 ]
 

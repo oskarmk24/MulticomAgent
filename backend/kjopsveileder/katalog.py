@@ -101,6 +101,12 @@ def _norm(tekst: str) -> str:
     return re.sub(r"[\s\-_]+", "", tekst or "").upper()
 
 
+# The kinds of parts the solution handles. The scraped data also has a few cases, but without the
+# measurements a check needs (form factor, room for a graphics card or a cooler), so they are left out
+# rather than offered with nothing to say about whether they fit.
+KATEGORIER = ["CPU", "Hovedkort", "RAM", "GPU", "PSU", "Kjøler", "SSD", "HDD"]
+
+
 class JsonKatalog:
     def __init__(self, sti: Path | str | None = None):
         sti = Path(sti) if sti else standard_datafil()
@@ -118,6 +124,7 @@ class JsonKatalog:
                 spes=dict(r.get("spesifikasjoner") or {}),
             )
             for r in rader
+            if r["kategori"] in KATEGORIER
         ]
         self._per_id = {p.id: p for p in self.produkter}
 

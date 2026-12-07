@@ -28,11 +28,6 @@ def test_feil_sokkel_og_feil_minne():
     assert status(res, "Minnetype") == "feil"
 
 
-def test_manglende_hoyde_gjettes_ikke():
-    res = sjekk_bygg([p("MC-CPU-008"), p("DEMO-KJ-01")])
-    assert status(res, "Kjølerhøyde") == "ikke_verifisert"
-
-
 def test_ukjent_vare_blir_ikke_verifisert():
     res = sjekk_bygg([p("MC-CPU-008"), p("MC-MB-007")], ukjente=["Ukjent vifte"])
     assert status(res, "Ukjent vifte") == "ikke_verifisert"
@@ -51,7 +46,6 @@ def test_to_kjolere_sjekkes_hver_for_seg_mot_prosessoren():
     titler = [pk.tittel for pk in res.punkter]
     assert status(res, "Demo Tower 140 luftkjøler: Kjøler og prosessor") == "ok"
     assert status(res, "Demo Loop 360 vannkjøling: Kjøler og prosessor") == "ok"
-    assert status(res, "Demo Tower 140 luftkjøler: Kjølerhøyde") == "ikke_verifisert"
     assert not any("Prosessor og hovedkort" in t for t in titler)
 
 

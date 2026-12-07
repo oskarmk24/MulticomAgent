@@ -64,6 +64,7 @@ try { api = sessionStorage.getItem(API_NOKKEL) || STANDARD_API; } catch { /* dem
 window.MulticomVeilederConfig = {
   hentHandlevogn: () => handlevogn.varer(),
   leggIHandlevogn: async (varenr) => handlevogn.leggTil(varenr),
+  fjernFraHandlevogn: async (varenr) => handlevogn.fjern(varenr),
   api,
 };
 
@@ -115,7 +116,7 @@ export function delNavn(navn) {
 
 export const ikonVogn = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.6l2.4 11h11l2-8H6.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.7" fill="currentColor"/><circle cx="17" cy="19" r="1.7" fill="currentColor"/></svg>';
 
-const KATEGORINAVN = { CPU: "Prosessor", Hovedkort: "Hovedkort", RAM: "Minne", GPU: "Skjermkort", PSU: "Strømforsyning", Kabinett: "Kabinett", Kjøler: "Kjøling", SSD: "SSD", HDD: "Harddisk" };
+const KATEGORINAVN = { CPU: "Prosessor", Hovedkort: "Hovedkort", RAM: "Minne", GPU: "Skjermkort", PSU: "Strømforsyning", Kjøler: "Kjøling", SSD: "SSD", HDD: "Harddisk" };
 export const kategoriNavn = (k) => KATEGORINAVN[k] ?? k;
 
 // Line icons per category for the image placeholders (the scraped data has no product images).
@@ -126,7 +127,6 @@ const IKONER = {
   RAM: `<path d="M2 8h20v7H2z" ${S}/><rect x="4.5" y="10" width="3" height="3" ${S}/><rect x="10.5" y="10" width="3" height="3" ${S}/><rect x="16.5" y="10" width="3" height="3" ${S}/><path d="M4 15v2M7 15v2M10 15v2M14 15v2M17 15v2M20 15v2" ${S}/>`,
   GPU: `<rect x="2" y="6" width="20" height="11" rx="1.5" ${S}/><circle cx="8.5" cy="11.5" r="3.2" ${S}/><circle cx="15.5" cy="11.5" r="3.2" ${S}/><path d="M5 17v2.5M9 17v1.5M13 17v1.5" ${S}/>`,
   PSU: `<rect x="3" y="5" width="18" height="14" rx="1.5" ${S}/><circle cx="10" cy="12" r="4" ${S}/><path d="M10 8v8M6 12h8" ${S}/><rect x="16" y="9" width="2.5" height="6" rx=".5" ${S}/>`,
-  Kabinett: `<rect x="7" y="2" width="10" height="20" rx="1.5" ${S}/><path d="M9.5 5h5M9.5 7.5h5" ${S}/><circle cx="12" cy="15" r="3" ${S}/><circle cx="12" cy="15" r=".6" ${S}/>`,
   Kjøler: `<circle cx="12" cy="12" r="9" ${S}/><circle cx="12" cy="12" r="1.8" ${S}/><path d="M12 10.2c-1-3 .5-5.5 3-6M13.6 12.9c3 .7 4.5 3.2 3.5 5.8M10.4 12.9c-2.1 2.3-5 2.4-6.8.5" ${S}/>`,
   SSD: `<rect x="2" y="8" width="20" height="8" rx="1" ${S}/><rect x="5" y="10" width="4" height="4" ${S}/><rect x="11" y="10" width="4" height="4" ${S}/><path d="M18 10v4M20 10v4" ${S}/>`,
   HDD: `<rect x="4" y="2.5" width="16" height="19" rx="1.5" ${S}/><circle cx="12" cy="10" r="4.5" ${S}/><circle cx="12" cy="10" r=".8" ${S}/><path d="M16 17.5l-3.4-6.6M7 18.5h3" ${S}/>`,

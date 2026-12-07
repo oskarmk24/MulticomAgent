@@ -26,7 +26,6 @@ SPORRINGER = {
         ("vannkjøling 360 mm", {"MC-COOL-003"}),
         ("strømforsyning på 750 watt", {"MC-PSU-002"}),
         ("64 GB DDR5 minne", {"MC-RAM-002"}),
-        ("lite kabinett til micro-ATX", {"MC-CASE-003"}),
         ("NVMe SSD 2 TB", {"MC-SSD-001"}),
         ("harddisk til lagring", {"MC-HDD-001"}),
         ("grafikkort fra AMD med 16 GB", {"MC-GPU-003"}),

@@ -7,12 +7,15 @@
 """
 
 import ast
+import asyncio
 from dataclasses import dataclass, field
 import json
+import os
 import re
 from typing import AsyncIterator, Callable, Optional
 
-from .katalog import Produkt, Produktkilde, navneord
+from .katalog import KATEGORIER, Produkt, Produktkilde, navneord
+from .for_kassen import huskeliste, huskeliste_trinn, kjoler_medfolger
 from .kompatibilitet import Resultat, kortnavn, sjekk_bygg
 from .kontrakt import (
     BlokkHendelse,
@@ -20,6 +23,7 @@ from .kontrakt import (
     FerdigHendelse,
     ForslagBlokk,
     Hendelse,
+    HuskelisteBlokk,
     KompatibilitetBlokk,
     Kontekst,
     Kontrollpunkt,
@@ -36,7 +40,6 @@ MAKS_RUNDER = 6
 MAKS_PRODUKTKORT = 3
 MAKS_FUNNET_KORT = 5  # cards shown for the model when it searched but showed nothing (one per part)
 
-KATEGORIER = ["CPU", "Hovedkort", "RAM", "GPU", "PSU", "Kabinett", "Kjøler", "SSD", "HDD"]
 
 ONSKER_MENNESKE = re.compile(
     r"(snakke|prate|chatte)\s+med\s+(et\s+|en\s+)?(menneske|person|ekte|noen|kundeservice|selger)|ekte\s+person|menneskelig\s+hjelp",
@@ -146,30 +149,134 @@ def _liste(navn: list[str]) -> str:
 def kompatibilitet_blokk(res: Resultat) -> KompatibilitetBlokk:
     """The title names what was checked, so the customer can see that it is what they asked about."""
     navn = [kortnavn(p.navn) for p in res.sjekket] + res.ukjente
-    tittel = f"{len(navn)} varer sjekket"
+    tittel = f"{len(navn)} {'vare' if len(navn) == 1 else 'varer'} sjekket"
     if len(navn) <= 3:
         tittel += ": " + _liste(navn)
     return KompatibilitetBlokk(tittel=tittel, punkter=res.punkter)
 
 
-def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
-    if not k.handlevogn:
-        return [BlokkHendelse(blokk=TekstBlokk(tekst="Handlevogna er tom. Legg i delene du vurderer, så sjekker jeg at de passer sammen."))]
+def _handlevogna(k: Kontekst, katalog: Produktkilde) -> tuple[list[Produkt], list[str]]:
     produkter: list[Produkt] = []
     ukjente: list[str] = []
     for v in k.handlevogn:
         p = katalog.hent(v.varenr, v.navn)
         (produkter.append(p) if p else ukjente.append(v.navn))
+    return produkter, ukjente
+
+
+TOM_HANDLEVOGN = TekstBlokk(tekst="Handlevogna er tom. Legg i delene du vurderer, så sjekker jeg at de passer sammen.")
+
+
+def _sjekk_handlevogn(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
+    """The cart button "Sjekk at delene passer sammen", answered by the rules alone."""
+    if not k.handlevogn:
+        return [BlokkHendelse(blokk=TOM_HANDLEVOGN)]
+    produkter, ukjente = _handlevogna(k, katalog)
     res = sjekk_bygg(produkter, ukjente)
 
-    hendelser: list[Hendelse] = [
-        TrinnHendelse(tekst="Henter delene i handlevogna"),
-        TrinnHendelse(tekst="Sjekker at delene passer sammen"),
-        BlokkHendelse(blokk=kompatibilitet_blokk(res)),
-    ]
-    alternativer, _ = _riktig_sokkel(res, katalog, Vist())
+    hendelser: list[Hendelse] = [TrinnHendelse(tekst="Henter delene i handlevogna")]
+    hendelser += [TrinnHendelse(tekst=t) for t in _sjekkens_trinn(res)]
+    hendelser.append(BlokkHendelse(blokk=kompatibilitet_blokk(res)))
+    alternativer, _ = _riktig_sokkel(res, katalog, Vist(handlevogn={p.id for p in produkter}))
     hendelser += alternativer or [BlokkHendelse(blokk=TekstBlokk(tekst=res.oppsummering()))]
+    # What the build lacks is one tap away, not shown on top of the check.
+    if huskeliste(produkter):
+        hendelser.append(BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_FOR_KASSEN])))
     return hendelser
+
+
+def _smaa(tittel: str) -> str:
+    """'Prosessor og hovedkort' -> 'prosessor og hovedkort', but 'M.2-spor' stays."""
+    return tittel if tittel[1:2].isupper() or tittel[1:2] == "." else tittel[:1].lower() + tittel[1:]
+
+
+def _sjekkens_trinn(res: Resultat) -> list[str]:
+    """One step per thing the rules checked, in order, so the customer sees what is being checked."""
+    trinn: list[str] = []
+    for pk in res.punkter:
+        if pk.tittel in res.ukjente:
+            continue  # "no data about this item" is not a check that ran
+        tekst = f"Sjekker {_smaa(pk.tittel)}"
+        if tekst not in trinn:
+            trinn.append(tekst)
+    return trinn or ["Sjekker at delene passer sammen"]
+
+
+# "Mangler jeg noe?" depends on whether the customer builds a new PC or upgrades one: a new
+# motherboard and CPU for an old PC need no power supply or storage. The code cannot tell,
+# so it asks, unless the customer already said so in the conversation.
+KNAPP_NY_PC = "Jeg bygger en ny PC"
+KNAPP_OPPGRADERING = "Jeg oppgraderer PC-en min"
+NY_PC = re.compile(r"\bny\s+(?:pc|maskin|datamaskin)\b|\bnytt\s+(?:bygg|oppsett)\b|\bbygger\b|\bfra\s+bunnen\b|\bhel\s+pc\b", re.I)
+OPPGRADERING = re.compile(r"\boppgrader\w*|\bbytt\w*\b|\b(?:min|mi|den)\s+gamle\b|\beksisterende\b|\bhar\s+(?:en|allerede)\s+(?:pc|maskin)\b", re.I)
+
+
+def _ny_pc(f: ChatForesporsel) -> Optional[bool]:
+    """Whether the customer builds a new PC (True) or upgrades one (False), from what they said; the
+    latest says most. None when they have not said."""
+    for tekst in [f.melding or ""] + [t.tekst for t in reversed(f.historikk) if t.rolle == "kunde"]:
+        if tekst.strip() == KNAPP_NY_PC or (NY_PC.search(tekst) and not OPPGRADERING.search(tekst)):
+            return True
+        if tekst.strip() == KNAPP_OPPGRADERING or OPPGRADERING.search(tekst):
+            return False
+    return None
+
+
+def _ny_eller_oppgradering() -> list[Hendelse]:
+    return [
+        BlokkHendelse(blokk=TekstBlokk(tekst="Bygger du en ny PC, eller oppgraderer du en du har? Da vet jeg hva du trenger.")),
+        BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_NY_PC, KNAPP_OPPGRADERING])),
+    ]
+
+
+def _mangler_i_handlevogna(f: ChatForesporsel, katalog: Produktkilde) -> list[Hendelse]:
+    """The button "Mangler jeg noe før kassen?" and its follow-ups, answered by the checklist alone, unfolded."""
+    if not f.kontekst.handlevogn:
+        return [BlokkHendelse(blokk=TOM_HANDLEVOGN)]
+    produkter, _ = _handlevogna(f.kontekst, katalog)
+    if not ({"CPU", "Hovedkort"} & {p.kategori for p in produkter}):
+        return [BlokkHendelse(blokk=TekstBlokk(tekst="Handlevogna har verken prosessor eller hovedkort, så det er ikke et PC-bygg jeg kan se over."))]
+    ny_pc = _ny_pc(f)
+    if ny_pc is None:
+        return _ny_eller_oppgradering()
+    if hendelser := _for_kassen(produkter, katalog, Vist(), apen=True, ny_pc=ny_pc):
+        return hendelser
+    tekst = "Jeg finner ingen deler som mangler i handlevogna." if ny_pc else "Jeg finner ingenting du må sjekke for oppgraderingen."
+    return [BlokkHendelse(blokk=TekstBlokk(tekst=tekst))]
+
+
+FORSLAG_FOR_MANGLER = {
+    "GPU": "Hvilket skjermkort passer?",
+    "RAM": "Hvilket minne passer med hovedkortet?",
+    "SSD": "Hvilken SSD passer?",
+    "PSU": "Hvilken strømforsyning trenger jeg?",
+}
+
+
+def _for_kassen(produkter: list[Produkt], katalog: Produktkilde, vist: "Vist", apen: bool = False, ny_pc: bool = True) -> list[Hendelse]:
+    """The checklist before checkout (FK6), with coolers that fit when the CPU comes without one,
+    and follow-up questions for the other missing parts, all in one block the widget folds to a
+    line unless `apen`. Empty when the parts are not a PC build."""
+    if vist.huskeliste_vist:
+        return []
+    punkter = huskeliste(produkter, ny_pc)
+    if not punkter:
+        return []
+    vist.huskeliste_vist = True
+    kort: list[ProduktkortBlokk] = []
+    cpu = next((p for p in produkter if p.kategori == "CPU"), None)
+    if cpu and any(pk.kategori == "Kjøler" and kjoler_medfolger(cpu) is False for pk in punkter) and cpu.tekst("socket_type"):
+        sokkel = cpu.tekst("socket_type")
+        # Air coolers first, since a radiator also needs room in the case, then the cheapest.
+        kjolere = sorted(
+            (k for k in katalog.sok(kategori="Kjøler", sokkel=sokkel, antall=20) if k.id not in vist.kort),
+            key=lambda k: (k.tekst("cooler_type") == "vannkjøling", k.pris),
+        )[:2]
+        vist.kort.update(k.id for k in kjolere)
+        kort = [ProduktkortBlokk(vare=k.som_vare(), begrunnelse=f"Kjøler som støtter {sokkel}") for k in kjolere]
+    sporsmal = [FORSLAG_FOR_MANGLER[pk.kategori] for pk in punkter if pk.kategori in FORSLAG_FOR_MANGLER]
+    blokk = HuskelisteBlokk(tittel="Før kassen", punkter=punkter, kort=kort, sporsmal=sporsmal[:3], apen=apen)
+    return [*(TrinnHendelse(tekst=t) for t in huskeliste_trinn(produkter, ny_pc)), BlokkHendelse(blokk=blokk)]
 
 
 @dataclass
@@ -188,6 +295,8 @@ class Vist:
     ingen_regel: bool = False  # a check was asked for, but no rule links the parts
     sokkelsok: bool = False  # a search filtered on socket or memory type, so its hits fit on that
     dom_vist: bool = False  # the code itself has said in text that something does not fit
+    handlevogn: set[str] = field(default_factory=set)  # item numbers in the cart, which a card may replace
+    huskeliste_vist: bool = False  # the checklist before checkout is shown
 
 
 def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[list[Hendelse], str]:
@@ -202,18 +311,41 @@ def _riktig_sokkel(res: Resultat, katalog: Produktkilde, vist: Vist) -> tuple[li
         return [], ""
     vist.kort.update(p.id for p in alternativer)
     vist.dom_vist = True
-    hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=f"**{hk.navn}** passer ikke med prosessoren. Disse hovedkortene har riktig sokkel:"))]
+    # The board in the cart is the one to swap, so the cards offer to replace it, not to add a second.
+    erstatter = hk.id if hk.id in vist.handlevogn else None
+    tekst = f"**{hk.navn}** passer ikke med prosessoren. " + (
+        "Bytt det ut med et hovedkort med riktig sokkel:" if erstatter else "Disse hovedkortene har riktig sokkel:"
+    )
+    hendelser: list[Hendelse] = [BlokkHendelse(blokk=TekstBlokk(tekst=tekst))]
     hendelser += [
-        BlokkHendelse(blokk=ProduktkortBlokk(vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}"))
+        BlokkHendelse(blokk=ProduktkortBlokk(
+            vare=p.som_vare(), begrunnelse=f"Sokkel {p.tekst('socket_type')}, {p.tekst('minnetype')}", erstatter=erstatter,
+        ))
         for p in alternativer
     ]
     til_modellen = f" Kunden har allerede fått vist hovedkort med riktig sokkel: {', '.join(p.navn for p in alternativer)}. Ikke vis dem på nytt."
     return hendelser, til_modellen
 
 
+# The cart's buttons. Pressed, they come back as the customer's message and are answered in code,
+# at once, like the cart button used to be.
+KNAPP_SJEKK_HANDLEVOGN = "Sjekk at delene passer sammen"
+KNAPP_FOR_KASSEN = "Mangler jeg noe før kassen?"
+KNAPP_KUNDESERVICE = "Snakk med kundeservice"
+HILSEN = "Hei! Jeg er Multicoms kjøpsveileder, en KI-assistent."
+
+
 def _apning(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
+    """What the panel shows when it opens: a greeting and buttons, so the customer chooses what to
+    see. Nothing is checked before that: running the cart check and the checklist at once was too
+    much for someone who had only opened the panel. The greeting says it is an AI (FK8)."""
     if k.inngang == "handlevogn":
-        return _sjekk_handlevogn(k, katalog)
+        if not k.handlevogn:
+            return [BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} {TOM_HANDLEVOGN.tekst}"))]
+        return [
+            BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Jeg kan se over handlevogna di før du går til kassen. Hva vil du gjøre?")),
+            BlokkHendelse(blokk=ForslagBlokk(sporsmal=[KNAPP_SJEKK_HANDLEVOGN, KNAPP_FOR_KASSEN, KNAPP_KUNDESERVICE])),
+        ]
     if k.inngang == "produkt" and k.produkt:
         p = katalog.hent(k.produkt.varenr, k.produkt.navn)
         navn = p.navn if p else k.produkt.navn
@@ -221,13 +353,29 @@ def _apning(k: Kontekst, katalog: Produktkilde) -> list[Hendelse]:
         if p and p.kategori != "CPU":
             forslag = ["Hva passer denne med?", "Passer den med handlevogna mi?", "Finnes det et billigere alternativ?"]
         return [
-            BlokkHendelse(blokk=TekstBlokk(tekst=f"Hei! Spør meg om **{navn}**, eller om den passer med deler du allerede har.")),
+            BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Spør meg om **{navn}**, eller om den passer med deler du allerede har.")),
             BlokkHendelse(blokk=ForslagBlokk(sporsmal=forslag)),
         ]
     return [
-        BlokkHendelse(blokk=TekstBlokk(tekst="Hei! Jeg hjelper deg å finne deler som passer sammen. Hva skal PC-en brukes til?")),
+        BlokkHendelse(blokk=TekstBlokk(tekst=f"{HILSEN} Jeg hjelper deg å finne deler som passer sammen. Hva skal PC-en brukes til?")),
         BlokkHendelse(blokk=ForslagBlokk(sporsmal=["Gaming i 1440p", "Redigering av video", "Kontor og skole"])),
     ]
+
+
+# The rules answer the cart's buttons in milliseconds. Shown all at once, the result looked like a
+# canned reply; a short pause after each step shows the checks being made, one by one. The steps
+# are the real checks, only paced. SJEKK_PAUSE_S=0 turns it off (the tests do).
+SJEKK_PAUSE_S = float(os.environ.get("SJEKK_PAUSE_S", "0.45"))
+SJEKK_MAKS_S = 3.0  # the whole sequence, however many parts the cart holds
+
+
+async def _i_tempo(hendelser: list[Hendelse]) -> AsyncIterator[Hendelse]:
+    trinn = sum(isinstance(h, TrinnHendelse) for h in hendelser)
+    pause = min(SJEKK_PAUSE_S, SJEKK_MAKS_S / trinn) if trinn else 0
+    for h in hendelser:
+        yield h
+        if isinstance(h, TrinnHendelse) and pause:
+            await asyncio.sleep(pause)
 
 
 KUNDESERVICE = KundeserviceBlokk(tekst="Jeg kan sende samtalen videre til kundeservice, så slipper du å forklare alt på nytt.")
@@ -475,6 +623,12 @@ def _om_nevnte(nevnte: Nevnte) -> str:
 
 SPOR_OM_PASSFORM = re.compile(r"passer|kompatib|funker sammen|fungerer sammen|handlevogn|kan jeg bruke|\bstøtter\b", re.I)
 PASTAND_OM_PASSFORM = re.compile(r"passer|kompatib|fungerer (fint )?sammen|funker sammen", re.I)
+# "Mangler jeg noe?": the checklist before checkout answers, not the model.
+SPOR_OM_MANGLER = re.compile(
+    r"\bmangler\s+(?:jeg|det|noe)\b|\bglemt\s+noe|\btrenger\s+jeg\s+(?:noe|mer|også|flere)\b|\bklar\w*\s+for\s+kassen"
+    r"|\balt\s+jeg\s+trenger\b|\ber\s+(?:det|bygget|alt|handlevogna)\s+komplett\b",
+    re.I,
+)
 VISER_TIL_KONTEKST = re.compile(r"\b(den|denne|dette|det her|handlevogn\w*|kurv\w*|mine deler|delene mine|jeg har)\b", re.I)
 VERKTOYNAVN = [v.navn for v in VERKTOY]
 
@@ -517,7 +671,7 @@ class Setningsfilter:
         return self._slipp(rest) if rest.strip() else rest
 
 
-_DELER = (r"(?:prosessor|cpu|hovedkort|kort|minne|ram|kabinett|kjøler|strømforsyning|psu|skjermkort|grafikkort|gpu|ssd"
+_DELER = (r"(?:prosessor|cpu|hovedkort|kort|minne|ram|kjøler|strømforsyning|psu|skjermkort|grafikkort|gpu|ssd"
            r"|disk|del|sokkel|handlevogn|komponent|maskin|pc|bygg|oppsett)\w*")
 # A sentence that says parts fit together. "passer" also means suits ("passer budsjettet",
 # "passer til gaming"), so only fit with a part, "sammen", or a bare "de passer" counts.
@@ -704,14 +858,26 @@ async def svar(
         yield FerdigHendelse()
         return
 
-    if ONSKER_MENNESKE.search(f.melding):
-        yield BlokkHendelse(blokk=KUNDESERVICE)
+    knapp: Optional[Callable[[ChatForesporsel, Produktkilde], list[Hendelse]]] = {
+        KNAPP_SJEKK_HANDLEVOGN: lambda f, katalog: _sjekk_handlevogn(f.kontekst, katalog),
+        KNAPP_FOR_KASSEN: _mangler_i_handlevogna,
+        KNAPP_NY_PC: _mangler_i_handlevogna,
+        KNAPP_OPPGRADERING: _mangler_i_handlevogna,
+        KNAPP_KUNDESERVICE: lambda *_: [BlokkHendelse(blokk=KUNDESERVICE)],
+    }.get(f.melding.strip())
+    # Typed, "mangler jeg noe?" about the cart is the same question as the button.
+    if knapp is None and f.kontekst.handlevogn and SPOR_OM_MANGLER.search(f.melding) and not SPOR_OM_PASSFORM.search(f.melding):
+        knapp = _mangler_i_handlevogna
+    if ONSKER_MENNESKE.search(f.melding) or (knapp and f.kontekst.inngang == "handlevogn") or knapp is _mangler_i_handlevogna:
+        hendelser = knapp(f, katalog) if knapp else [BlokkHendelse(blokk=KUNDESERVICE)]
+        async for h in _i_tempo(hendelser):
+            yield h
         yield FerdigHendelse()
         return
 
     kontekst_tekst = _kontekst_tekst(f.kontekst, katalog)
     meldinger = _historikk(f)
-    vist = Vist()
+    vist = Vist(handlevogn={p.id for v in f.kontekst.handlevogn if (p := katalog.hent(v.varenr, v.navn))})
     noe_vist = False
     all_tekst = ""
 
@@ -744,6 +910,14 @@ async def svar(
                 "Nevner kunden flere deler, finn dem med sok_produkter og sjekk alle sammen med sjekk_kompatibilitet "
                 "før du sier noe om at de passer:\n" + resultat
             )
+
+    # What the cart lacks is answered by the checklist (above, as a button or "mangler jeg noe?"),
+    # which first asks whether the PC is new. The model is told not to decide it either.
+    if f.kontekst.handlevogn:
+        kontekst_tekst += (
+            "\n\nSi ikke hvilke deler kunden mangler: det avhenger av om kunden bygger en ny PC eller oppgraderer. "
+            f"Vil kunden vite det, be dem trykke «{KNAPP_FOR_KASSEN}»."
+        )
 
     system = SYSTEM.format(kontekst=kontekst_tekst)
 

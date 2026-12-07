@@ -123,6 +123,10 @@ button, textarea { font: inherit; color: inherit; }
 .merke-ok { color: var(--mc-ok); background: rgba(139, 212, 111, .12); }
 .merke-feil { color: var(--mc-feil); background: rgba(255, 138, 122, .12); }
 .merke-ikke_verifisert { color: var(--mc-usikker); background: rgba(167, 178, 196, .12); }
+.status-mangler { background: rgba(204, 238, 63, .14); color: var(--mc-lime); }
+.status-usikker { background: rgba(167, 178, 196, .16); color: var(--mc-usikker); }
+.merke-mangler { color: var(--mc-lime); background: rgba(204, 238, 63, .1); }
+.merke-usikker { color: var(--mc-usikker); background: rgba(167, 178, 196, .12); }
 .punkt-forklaring { margin: 2px 0 0; font-size: 14px; color: var(--mc-dempet); }
 .kompatibilitet-kilde { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--mc-kant); font-size: 12px; color: var(--mc-dempet); }
 
@@ -145,3 +149,28 @@ button, textarea { font: inherit; color: inherit; }
 .send { flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--mc-radius); background: var(--mc-lime); color: var(--mc-paa-lime); cursor: pointer; display: grid; place-items: center; }
 .send:disabled { background: var(--mc-flate-2); color: var(--mc-dempet); cursor: default; }
 .fot { margin: 0; padding: 4px 16px 12px; font-size: 11px; color: var(--mc-dempet); background: var(--mc-bg-dyp); }
+
+/* The checklist before checkout, folded to one line until opened. */
+.huskeliste { padding: 0; }
+.huskeliste-sammendrag { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.huskeliste-sammendrag::-webkit-details-marker { display: none; }
+.huskeliste-sammendrag:focus-visible { outline: 2px solid var(--mc-lime); outline-offset: -2px; border-radius: 6px; }
+.huskeliste-tekst { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.huskeliste-tekst .punkt-forklaring { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.huskeliste-pil { flex: none; color: var(--mc-dempet); transition: transform .15s; }
+.huskeliste[open] .huskeliste-pil { transform: rotate(180deg); }
+.huskeliste[open] .huskeliste-tekst .punkt-forklaring { display: none; }
+.huskeliste .huskeliste-punkter { list-style: none; margin: 0; padding: 4px 14px 0; display: flex; flex-direction: column; gap: 12px; }
+.huskeliste-kort { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 0; }
+.huskeliste .forslag { padding: 12px 14px 0; }
+.huskeliste .kompatibilitet-kilde { margin: 12px 14px 14px; }
+
+/* The checklists' points come in one after another, after the paced steps, so the result reads as
+   checked line by line rather than dropped in whole. Off for anyone who asks for less motion. */
+@keyframes punkt-inn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.kompatibilitet .punkt { animation: punkt-inn .28s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .kompatibilitet .punkt { animation: none; } }
+
+/* A quiet text button, e.g. "Sjekk handlevogna på nytt" under a card that replaced a part. */
+.lenkeknapp { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--mc-lime); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.lenkeknapp:focus-visible { outline: 2px solid var(--mc-lime); outline-offset: 2px; border-radius: 2px; }
