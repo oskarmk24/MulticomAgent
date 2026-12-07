@@ -30,7 +30,8 @@ export type Huskepunkt = {
 };
 
 export type Blokk =
-  | { type: "tekst"; tekst: string }
+  /** `feil`: an error message, shown but left out of the history sent back to the backend. */
+  | { type: "tekst"; tekst: string; feil?: boolean }
   /** `erstatter`: the item number of a part in the cart this one would replace ("Bytt ut"). */
   | { type: "produktkort"; vare: Vare; begrunnelse?: string; erstatter?: string }
   | { type: "kompatibilitet"; tittel: string; punkter: Kontrollpunkt[] }

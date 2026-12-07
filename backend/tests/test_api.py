@@ -144,6 +144,8 @@ def test_modellfeil_gir_hoflig_svar_og_ferdig(klient):
     h = hendelser(klient(Krasj()).post("/chat", json={"melding": "Hei"}))
     assert h[-1] == {"type": "ferdig"}
     assert "noe gikk galt" in h[-2]["blokk"]["tekst"]
+    # Marked, so the widget keeps it on screen but does not send it back as the adviser's answer.
+    assert h[-2]["blokk"]["feil"] is True
 
 
 # ---------- guards against a model that does not follow the rules ----------

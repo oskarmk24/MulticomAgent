@@ -29,6 +29,9 @@ class Kontrollpunkt(BaseModel):
 class TekstBlokk(BaseModel):
     type: Literal["tekst"] = "tekst"
     tekst: str
+    # An error message, not an answer: the widget shows it but leaves it out of the history it
+    # sends back, so the model does not take "noe gikk galt" for its own answer to the question.
+    feil: Optional[bool] = None
 
 
 class ProduktkortBlokk(BaseModel):
