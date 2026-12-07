@@ -55,6 +55,7 @@ class Produkt:
             kategori=self.kategori,
             url=self.url,
             lagerstatus=self.spes.get("lagerstatus"),
+            data_hentet=self.spes.get("data_hentet"),
         )
 
     def kort(self) -> dict[str, Any]:

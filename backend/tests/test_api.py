@@ -1,12 +1,14 @@
 """The /chat contract, with a scripted model. Proves the wiring, not how a real model behaves."""
 
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kjopsveileder import api
 from kjopsveileder.katalog import DEMOKATALOG, JsonKatalog
+from kjopsveileder.kontrakt import ProduktkortBlokk
 from kjopsveileder.sprakmodell import Tur, Verktoykall
 
 
@@ -101,6 +103,15 @@ def test_produktkort_far_pris_fra_katalogen_ikke_fra_modellen(klient):
     assert "MC-CPU-008" in modell.kall[0]["system"]
     verktoysvar = [m for m in modell.kall[1]["meldinger"] if m.rolle == "tool"]
     assert "FINNES-IKKE" in verktoysvar[1].tekst
+
+
+def test_produktkort_sier_nar_pris_og_lager_ble_hentet():
+    # Scraped data is a snapshot, so the card carries the day it was collected.
+    skrapt = JsonKatalog(Path(__file__).parent / "fixtures" / "eval_katalog.json").hent("MC-MB-008")
+    assert ProduktkortBlokk(vare=skrapt.som_vare()).model_dump()["vare"]["data_hentet"] == "2026-11-20"
+    # The made-up demo products have no date, and their cards get none.
+    oppdiktet = JsonKatalog(DEMOKATALOG).hent("MC-MB-008")
+    assert ProduktkortBlokk(vare=oppdiktet.som_vare()).model_dump()["vare"]["data_hentet"] is None
 
 
 def test_kompatibilitet_avgjores_av_regler(klient):

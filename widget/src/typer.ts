@@ -9,6 +9,8 @@ export type Vare = {
   url?: string;
   lagerstatus?: string;
   antall?: number;
+  /** The day price and stock status were collected (YYYY-MM-DD), for scraped data that is not live. */
+  data_hentet?: string;
 };
 
 export type Status = "ok" | "feil" | "ikke_verifisert";

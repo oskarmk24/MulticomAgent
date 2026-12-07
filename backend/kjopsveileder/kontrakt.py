@@ -13,6 +13,8 @@ class Vare(BaseModel):
     url: Optional[str] = None
     lagerstatus: Optional[str] = None
     antall: Optional[int] = None
+    # The day price and stock status were collected (YYYY-MM-DD), for scraped data that is not live.
+    data_hentet: Optional[str] = None
 
 
 Status = Literal["ok", "feil", "ikke_verifisert"]

@@ -97,6 +97,7 @@ button, textarea { font: inherit; color: inherit; }
 .produktkort-grunn { margin: 0; font-size: 13px; color: var(--mc-dempet); }
 .produktkort-rad { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .pris { font-size: 20px; font-weight: 900; }
+.produktkort-dato { margin: 0; font-size: 12px; color: var(--mc-dempet); }
 .lager { font-size: 13px; color: var(--mc-ok); display: inline-flex; align-items: center; gap: 6px; }
 .prikk { width: 8px; height: 8px; border-radius: 50%; background: var(--mc-ok); }
 
