@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Blokk, Huskepunkt, Kontrollpunkt, Vare, VertConfig } from "../typer";
 
 // "2026-11-20" -> "20.11.2026".
@@ -216,18 +216,82 @@ export function Huskeliste({
   );
 }
 
-export function Kundeservice({ tekst }: { tekst: string }) {
-  const [sendt, settSendt] = useState(false);
+type KundeserviceTilstand = "start" | "viser" | "sender" | "sendt" | "kopiert" | "feil";
+
+/**
+ * FK7: hand the conversation to customer service. The customer first sees exactly what will be
+ * sent and confirms it. With the shop's sendTilKundeservice it is sent; without it, the customer
+ * copies it and pastes it where they contact customer service.
+ */
+export function Kundeservice({ tekst, config, oppsummering }: { tekst: string; config: VertConfig; oppsummering?: () => string }) {
+  const [tilstand, settTilstand] = useState<KundeserviceTilstand>("start");
+  const [utkast, settUtkast] = useState("");
+  const [kvittering, settKvittering] = useState("");
+  const felt = useRef<HTMLTextAreaElement>(null);
+  const kanSende = Boolean(config.sendTilKundeservice);
+
+  const vis = () => {
+    // Fixed when shown, so what the customer confirms is what goes.
+    settUtkast(oppsummering?.() ?? "");
+    settTilstand("viser");
+  };
+  const send = async () => {
+    settTilstand("sender");
+    try {
+      const svar = await config.sendTilKundeservice!(utkast);
+      settKvittering(typeof svar === "string" && svar.trim() ? svar : "Sendt. Kundeservice har fått samtalen, så du slipper å forklare alt på nytt.");
+      settTilstand("sendt");
+    } catch {
+      settTilstand("feil");
+    }
+  };
+  const kopier = async () => {
+    try {
+      await navigator.clipboard.writeText(utkast);
+      settKvittering("Kopiert. Lim den inn når du kontakter kundeservice.");
+    } catch {
+      // Clipboard refused (an old browser, or no permission): select it for the customer instead.
+      felt.current?.select();
+      settKvittering("Teksten er merket. Kopier den med Ctrl+C (Cmd+C på Mac).");
+    }
+    settTilstand("kopiert");
+  };
+
+  if (tilstand === "start") {
+    return (
+      <section class="kundeservice">
+        <p class="tekst">{tekst}</p>
+        <button class="knapp knapp-omriss knapp-liten" onClick={vis}>Send samtalen til kundeservice</button>
+      </section>
+    );
+  }
+  if (tilstand === "sendt") {
+    return (
+      <section class="kundeservice">
+        <p class="kundeservice-kvittering" role="status">{kvittering}</p>
+      </section>
+    );
+  }
   return (
     <section class="kundeservice">
-      <p class="tekst">{tekst}</p>
-      {sendt ? (
-        <p class="kundeservice-kvittering" role="status">
-          Demo: ingenting er sendt. I den ekte løsningen går samtalen til kundeservice her.
-        </p>
-      ) : (
-        <button class="knapp knapp-omriss knapp-liten" onClick={() => settSendt(true)}>Send samtalen til kundeservice</button>
-      )}
+      <p class="tekst">
+        {kanSende ? "Dette får kundeservice. Se over før du sender:" : "Kopier samtalen og lim den inn når du kontakter kundeservice:"}
+      </p>
+      <label class="skjult" for="mc-oppsummering">Oppsummering til kundeservice</label>
+      <textarea id="mc-oppsummering" ref={felt} class="kundeservice-utkast" rows={10} readOnly value={utkast} />
+      {tilstand === "feil" && <p class="kundeservice-kvittering" role="alert">Det gikk ikke å sende. Prøv igjen, eller kopier samtalen.</p>}
+      {tilstand === "kopiert" && <p class="kundeservice-kvittering" role="status">{kvittering}</p>}
+      <div class="kundeservice-knapper">
+        {kanSende && (
+          <button class="knapp knapp-lime knapp-liten" onClick={send} disabled={tilstand === "sender"}>
+            {tilstand === "sender" ? "Sender …" : tilstand === "feil" ? "Prøv igjen" : "Send"}
+          </button>
+        )}
+        {(!kanSende || tilstand === "feil") && (
+          <button class={`knapp ${kanSende ? "knapp-omriss" : "knapp-lime"} knapp-liten`} onClick={kopier}>Kopier samtalen</button>
+        )}
+        <button class="lenkeknapp" onClick={() => settTilstand("start")} disabled={tilstand === "sender"}>Avbryt</button>
+      </div>
     </section>
   );
 }
@@ -237,11 +301,14 @@ export function BlokkVisning({
   config,
   sisteMelding,
   sporOm,
+  oppsummering,
 }: {
   blokk: Blokk;
   config: VertConfig;
   sisteMelding: boolean;
   sporOm: (s: string) => void;
+  /** The conversation so far as text for customer service. */
+  oppsummering?: () => string;
 }) {
   switch (blokk.type) {
     case "tekst":
@@ -253,7 +320,7 @@ export function BlokkVisning({
     case "huskeliste":
       return <Huskeliste blokk={blokk} config={config} sporOm={sporOm} />;
     case "kundeservice":
-      return <Kundeservice tekst={blokk.tekst} />;
+      return <Kundeservice tekst={blokk.tekst} config={config} oppsummering={oppsummering} />;
     case "forslag":
       if (!sisteMelding) return null;
       return (
