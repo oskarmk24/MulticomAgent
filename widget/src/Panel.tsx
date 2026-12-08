@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Blokk, Inngang, Kontekst, Melding, Tidligere, VertConfig } from "./typer";
 import { byggKontekst } from "./kontekst";
 import { hentSvar } from "./svarkilde";
+import { lagOppsummering } from "./oppsummering";
 import { BlokkVisning } from "./blokker/Blokker";
 
 export type ApneDetalj = { inngang: Inngang };
@@ -173,7 +174,14 @@ export function Panel({ buss, config }: { buss: EventTarget; config: VertConfig 
                   <div class="skriver" aria-label="Veilederen skriver"><span /><span /><span /></div>
                 )}
                 {m.blokker.map((b, j) => (
-                  <BlokkVisning key={j} blokk={b} config={config} sisteMelding={i === sisteVeileder && m.ferdig} sporOm={send} />
+                  <BlokkVisning
+                    key={j}
+                    blokk={b}
+                    config={config}
+                    sisteMelding={i === sisteVeileder && m.ferdig}
+                    sporOm={send}
+                    oppsummering={() => lagOppsummering(meldinger, kontekst.current, new Date())}
+                  />
                 ))}
               </div>
             ),

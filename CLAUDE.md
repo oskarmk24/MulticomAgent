@@ -72,17 +72,23 @@ Results: 144 backend tests pass. Re-test of finding 3: `main` 0/5, PR #6 2/5, PR
 with Gemma: 22/24 on every run, also on 2026-12-07 after cases were removed; only F fails (Gemma reads "rundt
 5000 kr" as max 6000).
 
-Branch `fix/smaa-forbedringer` (2026-12-07): the demo banner now sees the real data on Windows (`basename` in
-`widget/vite.config.ts`); product cards say «Pris og lager per …» from `data_hentet`; error messages are marked
-`feil` on the text block and left out of the history sent to the model; «Bytt ut» also for memory of the wrong
-type (`_riktig_minne` in `agent.py`; with a wrong socket too, only boards are offered). 148 backend tests pass.
+PR #10 (`fix/små-forbedringer`, merged 2026-12-07): the demo banner now sees the real data on Windows
+(`basename` in `widget/vite.config.ts`); product cards say «Pris og lager per …» from `data_hentet`; error
+messages are marked `feil` on the text block and left out of the history sent to the model; «Bytt ut» also for
+memory of the wrong type (`_riktig_minne` in `agent.py`; with a wrong socket too, only boards are offered).
+
+Branch `feat/oppsummering-til-kundeservice` (FK7), decided with the user: «Send samtalen til kundeservice» first
+shows a plain-text summary the customer confirms (what they asked, the cart, what the checks found, then the whole
+conversation), built in code by `widget/src/oppsummering.ts`, never by the model. New optional host hook
+`sendTilKundeservice(oppsummering)`, which may return a receipt (e.g. a case number); without it the customer gets
+«Kopier samtalen». The demo shop's hook sends nothing and says so.
 
 ## Next
 
 1. Ideas not started yet: let the code turn "rundt X kr" into a price range (fixes scenario F); privacy notice
    (IFK4: what text, and where?); log tool calls in production; budget question at the start (FK1: clashes with
-   the opening where nothing runs until the customer picks a button; maybe a fourth button); summary for customer
-   service (FK7: content and where it goes); share the build with a friend.
+   the opening where nothing runs until the customer picks a button; maybe a fourth button); share the build with
+   a friend.
 2. New user test with the questions that failed («i7 4900», AMD CPU with an Intel board, cart with other parts),
    with tool calls logged, at least one beginner.
 3. Rewrite the report: 6.2, 6.3, table 7 and chapter 8 with the new results; remove cases and the Windows licence

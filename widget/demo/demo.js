@@ -65,6 +65,11 @@ window.MulticomVeilederConfig = {
   hentHandlevogn: () => handlevogn.varer(),
   leggIHandlevogn: async (varenr) => handlevogn.leggTil(varenr),
   fjernFraHandlevogn: async (varenr) => handlevogn.fjern(varenr),
+  // The demo has no customer service to send to: it logs the summary and says so.
+  sendTilKundeservice: async (oppsummering) => {
+    console.info("Oppsummering til kundeservice (demo, ikke sendt):\n" + oppsummering);
+    return "Demo: ingenting er sendt. I den ekte løsningen får Multicoms kundeservice teksten over.";
+  },
   api,
 };
 

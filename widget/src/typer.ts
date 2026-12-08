@@ -78,6 +78,10 @@ export type VertConfig = {
   /** Takes an item out of the shop's cart. With it, a part that fits can replace one that does not
    *  ("Bytt ut"); without it, such cards offer "Legg i handlevogn" like any other. */
   fjernFraHandlevogn?: (varenr: string) => void | Promise<void>;
+  /** Hands the conversation to customer service (FK7): a plain-text summary the customer has seen
+   *  and confirmed. May return a receipt to show, e.g. a case number. Without it, the customer can
+   *  copy the summary and paste it into the shop's contact form or chat. */
+  sendTilKundeservice?: (oppsummering: string) => void | string | Promise<void | string>;
   /** Base URL of the backend. Without it the widget cannot answer. */
   api?: string;
 };

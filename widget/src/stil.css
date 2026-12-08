@@ -139,6 +139,11 @@ button, textarea { font: inherit; color: inherit; }
 /* Hand-off to customer service */
 .kundeservice { background: var(--mc-flate); border: 1px solid var(--mc-kant); border-left: 3px solid var(--mc-lime); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .kundeservice-kvittering { margin: 0; font-size: 14px; color: var(--mc-dempet); }
+.kundeservice-utkast {
+  width: 100%; box-sizing: border-box; resize: vertical; font: 12px/1.45 ui-monospace, Consolas, monospace;
+  background: var(--mc-bg-dyp); color: var(--mc-tekst); border: 1px solid var(--mc-kant); border-radius: var(--mc-radius); padding: 8px;
+}
+.kundeservice-knapper { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 /* Composer */
 .skriv { display: flex; gap: 8px; padding: 12px 16px 6px; border-top: 1px solid var(--mc-kant); background: var(--mc-bg-dyp); }

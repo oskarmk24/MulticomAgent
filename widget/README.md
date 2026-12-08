@@ -33,11 +33,14 @@ Produktene kommer fra samme fil som backend leser, servert av Vite på `/demo/ka
      hentHandlevogn: () => [{ varenr, navn, pris }],   // det som ligger i handlevogna
      leggIHandlevogn: async (varenr) => { /* Multicoms egen handlevogn */ },
      fjernFraHandlevogn: async (varenr) => { /* gir «Bytt ut» når en del ikke passer */ },
+     sendTilKundeservice: async (oppsummering) => { /* til kundeservice; kan returnere en kvittering, f.eks. saksnummer */ },
      api: "https://<vår-tjeneste>",                      // backend; uten denne kan panelet ikke svare
    };
    ```
 
 Uten noe av punkt 3 fungerer produktsiden likevel. Widgeten leser produktet fra JSON-LD-en som multicom.no allerede har på produktsidene.
+
+**Kundeservice (FK7).** Når kunden vil snakke med kundeservice, lager widgeten en oppsummering i ren tekst: hva kunden spurte om, handlevogna, hva sjekkene fant, og hele samtalen. Oppsummeringen bygges av koden, ikke av språkmodellen. Kunden ser den og bekrefter før noe sendes. Med `sendTilKundeservice` går den dit Multicom kobler funksjonen, for eksempel en sak eller en chat. Uten funksjonen kan kunden kopiere teksten og lime den inn selv.
 
 Alt tegnes i Shadow DOM, så CSS-en til nettbutikken og widgeten påvirker ikke hverandre. `window.MulticomVeileder.open({ inngang })` åpner panelet fra egen kode.
 
@@ -48,5 +51,6 @@ Alt tegnes i Shadow DOM, så CSS-en til nettbutikken og widgeten påvirker ikke 
 | `src/typer.ts` | Kontrakten: svarblokker (`tekst`, `produktkort`, `kompatibilitet`, `forslag`, `kundeservice`) og hendelser (`trinn`, `blokk`, `ferdig`) |
 | `src/svarkilde.ts` | Eneste sted svar hentes: SSE fra `POST {api}/chat` |
 | `src/kontekst.ts` | Leser produkt fra siden og handlevogn fra vertssiden |
+| `src/oppsummering.ts` | Samtalen som tekst til kundeservice (FK7) |
 | `src/Panel.tsx`, `src/blokker/` | Panelet og visningen av hver blokk |
 | `demo/` | Lokale testsider. `demo/produkter.ts` gjør produktdataene om til varer for sidene |
