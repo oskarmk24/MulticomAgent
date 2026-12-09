@@ -10,6 +10,31 @@ Digital kjøpshjelp som settes rett inn i multicom.no: knapper på produktsiden 
 | `tools/multicom_scraper/` | Skraperen som hentet produktdataene (skal ikke kjøres igjen, se avtalen under) |
 | `Dockerfile`, `docker/` | Hele løsningen i ett Docker-bilde, se [Eller: start med Docker](#eller-start-med-docker) |
 
+## For sensor
+
+Alt kjører lokalt og gratis. Du trenger ingen API-nøkkel.
+
+1. Installer [Python 3.10 eller nyere](https://www.python.org/downloads/) (Windows: huk av for **Add python.exe to PATH**), [Node.js 18 eller nyere](https://nodejs.org/) og [Ollama](https://ollama.com/). Start Ollama-appen, og last ned modellene (ca. 11 GB å laste ned):
+
+   ```bash
+   ollama pull gemma4:e4b
+   ollama pull bge-m3
+   ```
+
+2. Hent koden:
+
+   ```bash
+   git clone https://github.com/oskarmk24/MulticomAgent.git
+   cd MulticomAgent
+   ```
+
+3. Legg `data_test.json` fra innleveringen i prosjektmappen, ved siden av denne README-en. Filen er ekte produktdata fra multicom.no, samlet inn etter avtale med Multicom, og ligger derfor ikke i git. Den skal ikke deles videre. Uten filen brukes oppdiktede demoprodukter.
+4. Start med `./start.sh` (Mac/Linux) eller `powershell -ExecutionPolicy Bypass -File .\start.ps1` (Windows). Første gang installeres pakkene, og det tar et par minutter. Første oppstart med de ekte dataene tar også litt tid, fordi produktene indekseres for søket. Deretter åpner <http://localhost:5173/?api=http://localhost:8787> seg i nettleseren.
+
+Knappene i panelet besvares i kode og svarer med en gang. Spørsmål skrevet med egne ord besvares av språkmodellen Gemma på din egen maskin. Det tar fra 10 sekunder til over ett minutt, avhengig av maskinen.
+
+**Uten Ollama:** hopp over Ollama i trinn 1, og skriv `SOK=ord` i `.env` (skriptet lager filen ved første start, eller du kan kopiere `.env.example` til `.env`). Da virker knappene («Sjekk at delene passer sammen», «Mangler jeg noe før kassen?» og «Se over handlevogna»), og noen spørsmål skrevet med egne ord, som «passer i7 4900?», besvares også i kode. De fleste spørsmål skrevet med egne ord krever Ollama. Skriptet melder at Ollama ikke svarer. Det kan du se bort fra.
+
 ## Kom i gang
 
 ### 1. Installer dette én gang
@@ -33,12 +58,11 @@ ollama pull bge-m3
 ```bash
 git clone https://github.com/oskarmk24/MulticomAgent.git
 cd MulticomAgent
-git checkout rewrite/multicom-grensesnitt
 ```
 
 ### 3. Legg inn produktdataene
 
-`data_test.json` er ekte produktdata fra multicom.no. Den ligger **ikke** i git. Få filen fra gruppen (Teams/OneDrive) og legg den i prosjektmappen, ved siden av denne README-en. Uten filen brukes oppdiktede demoprodukter, og alt virker likevel.
+`data_test.json` er ekte produktdata fra multicom.no. Den ligger **ikke** i git. Få filen fra gruppen (Teams/OneDrive) eller fra innleveringen, og legg den i prosjektmappen, ved siden av denne README-en. Uten filen brukes oppdiktede demoprodukter, og alt virker likevel.
 
 ### 4. Start
 
