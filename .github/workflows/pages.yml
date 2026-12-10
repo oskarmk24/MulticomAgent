@@ -1,0 +1,49 @@
+# Publishes the demo pages (widget/demo, built by pages/bygg.sh) to GitHub Pages on every push to main: the
+# widget, the backend's Python (run in the browser with Pyodide) and the made-up demo products. Never data_test.json.
+# Needs Settings → Pages → Source: "GitHub Actions", and a public repository on a free plan.
+name: Demo på GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bygg:
+    name: Bygg demoen
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+        cache: "npm"
+        cache-dependency-path: widget/package-lock.json
+
+    - name: Bygg _site
+      run: bash pages/bygg.sh
+
+    - uses: actions/upload-pages-artifact@v3
+      with:
+        path: _site
+
+  publiser:
+    name: Publiser
+    needs: bygg
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publiser.outputs.page_url }}
+    steps:
+    - id: publiser
+      uses: actions/deploy-pages@v4

@@ -9,6 +9,7 @@ language model with tools runs the conversation while fixed Python rules decide 
 - `widget/` - TypeScript/Preact widget that Multicom embeds with one script tag. See [widget/README.md](widget/README.md).
 - `tools/multicom_scraper/` - the only scraper: collects the real product data once. See [tools/multicom_scraper/README.md](tools/multicom_scraper/README.md).
 - `start.sh`, `start.ps1`, `Dockerfile` - run the whole solution locally.
+- `pages/` - the GitHub Pages demo: the demo pages in `widget/demo/` built with `vite build --mode pages` (`pages/bygg.sh`), where the backend's Python runs in the browser (Pyodide, `widget/demo/nettleser-backend.js` and `pages/nettleser_backend.py`), without a language model, on the made-up demo products only. `backend/tests/test_pages_demo.py` keeps it working; changes to `agent.py` that break it fail there.
 
 ## Navigation Pointers
 
@@ -28,7 +29,7 @@ language model with tools runs the conversation while fixed Python rules decide 
 - Collect real product data (small scale, all part types): `cd tools/multicom_scraper && python scraper.py && python export_produkter.py`.
 - Scraper tests (offline): `cd tools/multicom_scraper && pytest`.
 
-CI (`.github/workflows/ci.yml`) runs the backend tests, the scraper tests and the widget build.
+CI (`.github/workflows/ci.yml`) runs the backend tests, the scraper tests and the widget build. `.github/workflows/pages.yml` builds the demo with `bash pages/bygg.sh` and publishes it on every push to `main`.
 
 ## Product Data Files
 

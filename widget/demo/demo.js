@@ -49,8 +49,13 @@ export const handlevogn = {
   tilbakestill: () => lagre([...START], {}),
 };
 
+// The GitHub Pages build (vite build --mode pages) has no server: the backend's Python runs in the
+// browser instead (nettleser-backend.js), on the made-up demo products, without a language model.
+const PAGES = import.meta.env.MODE === "pages";
+
 // The backend: localhost:8787, or another one with ?api=<url>. The choice is kept for the
-// browser tab, so links between the demo pages keep it.
+// browser tab, so links between the demo pages keep it. On Pages: "nettleser", the API name
+// nettleser-backend.js answers (set here, before the widget script reads the config).
 const API_NOKKEL = "mc-demo-api";
 const STANDARD_API = "http://localhost:8787";
 const parametre = new URLSearchParams(location.search);
@@ -59,6 +64,7 @@ try {
 } catch { /* demo only */ }
 let api = STANDARD_API;
 try { api = sessionStorage.getItem(API_NOKKEL) || STANDARD_API; } catch { /* demo only */ }
+if (PAGES) api = "nettleser";
 
 // The integration contract: set before the widget script loads (and before the await below).
 window.MulticomVeilederConfig = {
@@ -83,7 +89,11 @@ async function backendSvarer(url) {
   }
 }
 // The catalogue: scraped multicom.no data when it exists locally, else made-up products (see vite.config.ts).
-const [svar, fantBackend] = await Promise.all([fetch("/demo/katalog.json").then((r) => r.json()), backendSvarer(api)]);
+// On Pages always the made-up products.
+const [svar, fantBackend] = await Promise.all([
+  fetch("./katalog.json").then((r) => r.json()),
+  PAGES ? Promise.resolve(true) : backendSvarer(api),
+]);
 settKatalog(svar.produkter);
 export const datakilde = svar.kilde;
 export const ekteData = svar.kilde === "data_test.json";
@@ -99,7 +109,21 @@ function feilBygg() {
 START = feilBygg();
 
 const kildeinfo = document.querySelector("[data-svarkilde]");
-if (kildeinfo) {
+if (PAGES) {
+  const banner = document.querySelector(".demo-banner");
+  if (banner) {
+    banner.innerHTML = `
+      <span>Demo fra et studentprosjekt (IS-219) for Multicom. Dette er ikke multicom.no, og produktene er oppdiktet.
+      Svarene kommer fra kjøpsveilederens egen Python-kode i nettleseren din, uten språkmodell.</span>
+      <span>Prøv «Se over handlevogna», eller skriv «Passer i7 4900 med hovedkortet mitt?».
+      <a href="https://github.com/oskarmk24/MulticomAgent#readme">Slik virker løsningen</a></span>
+      <span class="demo-status" data-status></span>`;
+  }
+  const status = document.querySelector("[data-status]");
+  const { startBackend } = await import("./nettleser-backend.js");
+  // Python takes a few seconds to load: start at once, and say what is happening.
+  startBackend((tekst) => { if (status) status.textContent = tekst; }).catch(() => { /* shown in the status */ });
+} else if (kildeinfo) {
   const data = ekteData ? `${demokatalog.length} produkter hentet fra multicom.no` : "oppdiktede demoprodukter";
   const kilde = fantBackend
     ? `backend (${api})`

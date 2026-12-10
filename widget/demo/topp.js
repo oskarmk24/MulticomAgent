@@ -35,7 +35,7 @@ const html = `
     </div>
   </div>
   <div class="ramme logorad">
-    <a class="logo" href="/" aria-label="MULTICOM" data-logo></a>
+    <a class="logo" href="./handlevogn.html" aria-label="MULTICOM" data-logo></a>
     <ul class="fordeler">
       <li>${ikon.sjekk}Over 600.000 fornøyde kunder!</li>
       <li>${ikon.bil}Frakt fra 89,-</li>
@@ -84,20 +84,22 @@ const bunn = `
     <nav aria-labelledby="bunn-om"><h2 class="bunn-tittel" id="bunn-om">Om Multicom</h2>
       <ul><li><a href="#">Om oss</a></li><li><a href="#">Ledige stillinger</a></li><li><a href="#">Presseinformasjon</a></li></ul>
     </nav>
-    <div><h2 class="bunn-tittel">Kontakt kundeservice</h2><p class="dempet">Lokal testside. Kontaktinformasjonen til Multicom står på multicom.no.</p></div>
+    <div><h2 class="bunn-tittel">Kontakt kundeservice</h2><p class="dempet">Testside for kjøpsveilederen, ikke multicom.no. Kontaktinformasjonen til Multicom står på multicom.no.</p></div>
   </div>`;
 
 const topp = document.querySelector("[data-topp]");
 if (topp) topp.innerHTML = html;
 const bunnEl = document.querySelector("[data-bunn]");
 if (bunnEl) bunnEl.innerHTML = bunn;
+// On GitHub Pages a newsletter field that sends nothing could make a visitor think they signed up.
+if (import.meta.env.MODE === "pages") bunnEl?.querySelector(".nyhetsbrev-band")?.remove();
 
 // The logo file draws the word "multicom" in dark grey, made for light backgrounds. On the dark header
 // multicom.no shows it light, so the SVG is put inline and the word takes the header's text colour.
 // The swoosh keeps its own green and grey gradients.
 const logo = document.querySelector("[data-logo]");
 if (logo) {
-  fetch("/demo/merkevare/multicomLOGO.svg")
+  fetch("./merkevare/multicomLOGO.svg")
     .then((svar) => (svar.ok ? svar.text() : Promise.reject(svar.status)))
     .then((svg) => {
       logo.innerHTML = svg.replace(/(fill|stroke)="#6B6E71"/g, '$1="currentColor"');
