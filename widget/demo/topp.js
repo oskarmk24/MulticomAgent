@@ -91,6 +91,8 @@ const topp = document.querySelector("[data-topp]");
 if (topp) topp.innerHTML = html;
 const bunnEl = document.querySelector("[data-bunn]");
 if (bunnEl) bunnEl.innerHTML = bunn;
+// On GitHub Pages a newsletter field that sends nothing could make a visitor think they signed up.
+if (import.meta.env.MODE === "pages") bunnEl?.querySelector(".nyhetsbrev-band")?.remove();
 
 // The logo file draws the word "multicom" in dark grey, made for light backgrounds. On the dark header
 // multicom.no shows it light, so the SVG is put inline and the word takes the header's text colour.
