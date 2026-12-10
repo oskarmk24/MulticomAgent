@@ -21,7 +21,7 @@ from kjopsveileder.sprakmodell import Tur  # noqa: E402
 
 UTEN_SPRAKMODELL = (
     "Denne demoen har ingen språkmodell, så spørsmål skrevet med egne ord får ikke et ekte svar her. "
-    "Prøv knappene, eller eksemplene under «Slik prøver du den» på siden. "
+    "Prøv knappene, eller eksempelet i det grønne feltet øverst på siden. "
     "Den fullstendige løsningen bruker språkmodellen Gemma."
 )
 # The reply must not use the words the agent reads as a claim that parts fit ("passer", "kompatibel"):

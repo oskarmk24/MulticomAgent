@@ -141,9 +141,9 @@ Produktdataene er samlet inn fra multicom.no med en skraper vi skrev selv ([`too
 
 ## Demoen på GitHub Pages
 
-<https://oskarmk24.github.io/MulticomAgent/> er en enkel demobutikk med widgeten. Siden er ikke multicom.no og ligner den ikke, og den bruker bare de oppdiktede demoproduktene, aldri dataene fra Multicom.
+<https://oskarmk24.github.io/MulticomAgent/> er de samme testsidene som kjøres lokalt (handlevogna og produktsiden, bygget etter multicom.no), med widgeten. Et banner øverst sier at det er en demo fra et studentprosjekt og ikke multicom.no. Sidene bruker bare de oppdiktede demoproduktene, aldri dataene fra Multicom, og er merket slik at søkemotorer ikke skal indeksere dem.
 
-GitHub Pages kan ikke kjøre en server, så backenden kjører i nettleseren i stedet. [Pyodide](https://pyodide.org/) (Python kompilert til WebAssembly) laster de samme filene som backenden bruker (`agent.py`, `kompatibilitet.py`, `for_kassen.py`, `nevnt.py` og resten), og widgetens forespørsler til `/chat` besvares av dem ([`pages/nettleser-backend.js`](pages/nettleser-backend.js)). Åpningen, knappene, reglene, «Bytt ut», sjekklisten, «finnes ikke» og oppsummeringen til kundeservice er derfor den ekte koden, ikke innspilte svar.
+GitHub Pages kan ikke kjøre en server, så backenden kjører i nettleseren i stedet. [Pyodide](https://pyodide.org/) (Python kompilert til WebAssembly) laster de samme filene som backenden bruker (`agent.py`, `kompatibilitet.py`, `for_kassen.py`, `nevnt.py` og resten), og widgetens forespørsler til `/chat` besvares av dem ([`widget/demo/nettleser-backend.js`](widget/demo/nettleser-backend.js)). Åpningen, knappene, reglene, «Bytt ut», sjekklisten, «finnes ikke» og oppsummeringen til kundeservice er derfor den ekte koden, ikke innspilte svar.
 
 Demoen har ingen språkmodell. Spørsmål som bare språkmodellen kan svare på, får et fast svar om det ([`pages/nettleser_backend.py`](pages/nettleser_backend.py)). Første gang siden åpnes, lastes Python ned (noen sekunder).
 
@@ -160,7 +160,7 @@ python3 -m http.server -d _site 8000    # åpne http://localhost:8000
 |---|---|
 | [`widget/`](widget/README.md) | Skriptet Multicom limer inn, og lokale testsider bygget etter multicom.no |
 | [`backend/`](backend/README.md) | FastAPI-tjenesten: språkmodell med verktøy, regler for kompatibilitet og produktsøk |
-| `pages/` | Demoen på GitHub Pages: demobutikken og backenden i nettleseren, se [over](#demoen-på-github-pages) |
+| `pages/` | Byggeskriptet og Python-koblingen for demoen på GitHub Pages, se [over](#demoen-på-github-pages) |
 | [`slides/`](slides/README.md) | Presentasjoner i Slidev |
 | `tools/multicom_scraper/` | Skraperen som hentet produktdataene (skal ikke kjøres igjen, se avtalen under) |
 | `Dockerfile`, `docker/` | Hele løsningen i ett Docker-bilde, se [Eller: start med Docker](#eller-start-med-docker) |
@@ -307,7 +307,7 @@ Multicom har godkjent én innsamling av offentlige produktdata, bare til bruk i 
 
 - `data_test.json`, `.cache/` og Docker-bilder bygget med dataene deles bare i prosjektgruppen, aldri i git eller offentlig.
 - Skraperen skal ikke kjøres igjen uten at Multicom har sagt ja.
-- Testsidene ligner multicom.no og bruker Multicoms logo. De kjøres bare lokalt og publiseres ikke.
+- Testsidene ligner multicom.no og bruker Multicoms logo. Lokalt kan de vise de ekte dataene. Versjonen på GitHub Pages har bare de oppdiktede demoproduktene, et banner om at det er en demo og ikke multicom.no, og er merket `noindex`. `pages/bygg.sh` stopper hvis bygget skulle inneholde `data_test.json`.
 
 ## Tester
 

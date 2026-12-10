@@ -1,5 +1,5 @@
-# Publishes the demo in pages/ to GitHub Pages on every push to main: the widget, the backend's
-# Python (run in the browser with Pyodide) and the made-up demo products. Never data_test.json.
+# Publishes the demo pages (widget/demo, built by pages/bygg.sh) to GitHub Pages on every push to main: the
+# widget, the backend's Python (run in the browser with Pyodide) and the made-up demo products. Never data_test.json.
 # Needs Settings → Pages → Source: "GitHub Actions", and a public repository on a free plan.
 name: Demo på GitHub Pages
 

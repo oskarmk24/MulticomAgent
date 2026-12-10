@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-Åpne <http://localhost:5173>. Den sender deg til handlevogna (<http://localhost:5173/demo/handlevogn.html>), der demoen starter med et bygg som ikke passer sammen. Produktsiden er <http://localhost:5173/demo/produkt.html>. Sidene er en lokal etterligning av en Multicom-produktside og handlevogn. De skal ikke publiseres.
+Åpne <http://localhost:5173>. Den sender deg til handlevogna (<http://localhost:5173/demo/handlevogn.html>), der demoen starter med et bygg som ikke passer sammen. Produktsiden er <http://localhost:5173/demo/produkt.html>. Sidene er en etterligning av en Multicom-produktside og handlevogn. `npm run build:pages` bygger dem for GitHub Pages, med de oppdiktede demoproduktene og backenden kjørt i nettleseren (`demo/nettleser-backend.js`), se [README](../README.md#demoen-på-github-pages).
 
 Produktene kommer fra samme fil som backend leser, servert av Vite på `/demo/katalog.json`: `PRODUKTDATA_PATH`, ellers de skrapte dataene i `data_test.json`, ellers de oppdiktede produktene i `demo/demokatalog.json`. De skrapte dataene bygges aldri inn i `dist/`, i tråd med avtalen med Multicom. Banneret viser hvilken kilde som brukes.
 

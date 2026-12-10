@@ -290,3 +290,9 @@ h1 { margin: 0; }
 .kort-bilde.plassholder svg { width: 64px; height: 64px; }
 /* The placeholders were grids before; as grids the icon and the name drift apart. */
 .anbefalt-kort .kort-bilde.plassholder, .vogn-rad .vogn-bilde.plassholder, .produkt .produktbilde.plassholder { display: flex; }
+
+/* The GitHub Pages build fills the banner with a longer explanation (demo.js). */
+.demo-banner span { display: block; }
+.demo-banner span + span { font-weight: 400; }
+.demo-banner a { color: #000; }
+.demo-status:empty { display: none; }
