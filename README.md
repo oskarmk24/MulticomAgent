@@ -4,7 +4,9 @@ Digital kjøpshjelp som settes rett inn i multicom.no: knapper på produktsiden 
 
 Hovedideen er en klar arbeidsdeling. En språkmodell forstår hva kunden spør om og skriver svaret, men **faste regler i Python avgjør alltid om deler passer sammen**. Mangler dataene for å avgjøre det, sier løsningen at det ikke er sjekket, i stedet for å gjette.
 
-Denne README-en forklarer hvordan løsningen virker, med skjermbilder, så den kan forstås uten å kjøres. Vil du kjøre den selv, se [For sensor](#for-sensor).
+**Prøv demoen i nettleseren: <https://oskarmk24.github.io/MulticomAgent/>.** Den bruker oppdiktede produkter og har ingen språkmodell, men alt som besvares i kode, er ekte: kjøpsveilederens Python-kode kjører i nettleseren din (se [Demoen på GitHub Pages](#demoen-på-github-pages)).
+
+Denne README-en forklarer hvordan løsningen virker, med skjermbilder, så den kan forstås uten å kjøres. Vil du kjøre hele løsningen selv, se [For sensor](#for-sensor).
 
 - [Slik møter kunden løsningen](#slik-møter-kunden-løsningen)
 - [Slik er løsningen bygget](#slik-er-løsningen-bygget)
@@ -137,12 +139,28 @@ Produktdataene er samlet inn fra multicom.no med en skraper vi skrev selv ([`too
 - **Mangelfulle data.** Når Multicoms data mangler et mål, blir punktet «ikke sjekket».
 - **Bare PC-deler**, og bare de delene reglene over dekker.
 
+## Demoen på GitHub Pages
+
+<https://oskarmk24.github.io/MulticomAgent/> er en enkel demobutikk med widgeten. Siden er ikke multicom.no og ligner den ikke, og den bruker bare de oppdiktede demoproduktene, aldri dataene fra Multicom.
+
+GitHub Pages kan ikke kjøre en server, så backenden kjører i nettleseren i stedet. [Pyodide](https://pyodide.org/) (Python kompilert til WebAssembly) laster de samme filene som backenden bruker (`agent.py`, `kompatibilitet.py`, `for_kassen.py`, `nevnt.py` og resten), og widgetens forespørsler til `/chat` besvares av dem ([`pages/nettleser-backend.js`](pages/nettleser-backend.js)). Åpningen, knappene, reglene, «Bytt ut», sjekklisten, «finnes ikke» og oppsummeringen til kundeservice er derfor den ekte koden, ikke innspilte svar.
+
+Demoen har ingen språkmodell. Spørsmål som bare språkmodellen kan svare på, får et fast svar om det ([`pages/nettleser_backend.py`](pages/nettleser_backend.py)). Første gang siden åpnes, lastes Python ned (noen sekunder).
+
+`.github/workflows/pages.yml` bygger og publiserer demoen ved hver push til `main`. Bygg og prøv den lokalt:
+
+```bash
+bash pages/bygg.sh
+python3 -m http.server -d _site 8000    # åpne http://localhost:8000
+```
+
 ## Mappene i repoet
 
 | Mappe | Hva |
 |---|---|
 | [`widget/`](widget/README.md) | Skriptet Multicom limer inn, og lokale testsider bygget etter multicom.no |
 | [`backend/`](backend/README.md) | FastAPI-tjenesten: språkmodell med verktøy, regler for kompatibilitet og produktsøk |
+| `pages/` | Demoen på GitHub Pages: demobutikken og backenden i nettleseren, se [over](#demoen-på-github-pages) |
 | [`slides/`](slides/README.md) | Presentasjoner i Slidev |
 | `tools/multicom_scraper/` | Skraperen som hentet produktdataene (skal ikke kjøres igjen, se avtalen under) |
 | `Dockerfile`, `docker/` | Hele løsningen i ett Docker-bilde, se [Eller: start med Docker](#eller-start-med-docker) |

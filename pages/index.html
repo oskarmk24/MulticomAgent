@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kjøpsveilederen – demo</title>
+  <meta name="description" content="Demo av kjøpsveilederen fra et studentprosjekt i IS-219, med oppdiktede produkter.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="butikk.css">
+</head>
+<body>
+  <div class="banner" role="note">
+    <strong>Demo fra et studentprosjekt (IS-219), laget for Multicom.</strong>
+    Dette er ikke multicom.no, og produktene er oppdiktet. Svarene kommer fra kjøpsveilederens egen
+    Python-kode, som kjører i nettleseren din. Demoen har ingen språkmodell.
+    <a href="https://github.com/oskarmk24/MulticomAgent#readme">Les hvordan løsningen virker</a>
+  </div>
+
+  <header class="topp">
+    <h1>Demobutikk</h1>
+    <p class="status" data-status aria-live="polite"></p>
+  </header>
+
+  <main class="innhold">
+    <section class="vogn" aria-labelledby="vogn-tittel">
+      <h2 id="vogn-tittel">Handlevogn</h2>
+      <ul class="vogn-liste" data-vogn></ul>
+      <p class="tom" data-tom hidden>Handlevogna er tom. Legg til produkter fra lista.</p>
+      <!-- The widget's button is made for a dark background, like the checkout box on multicom.no. -->
+      <div class="kasse">
+        <p class="sum">Totalt: <strong data-sum></strong></p>
+        <mc-veileder-knapp inngang="handlevogn"></mc-veileder-knapp>
+        <button type="button" class="lenkeknapp" data-tilbakestill>Tilbakestill handlevogna</button>
+      </div>
+    </section>
+
+    <section class="prov" aria-labelledby="prov-tittel">
+      <h2 id="prov-tittel">Slik prøver du den</h2>
+      <ol>
+        <li>Handlevogna starter med en prosessor og et hovedkort som ikke passer sammen. Trykk <strong>Se over handlevogna</strong> og så <strong>Sjekk at delene passer sammen</strong>.</li>
+        <li>Trykk <strong>Bytt ut</strong> på et av hovedkortene som foreslås, og sjekk handlevogna på nytt.</li>
+        <li>Trykk <strong>Mangler jeg noe før kassen?</strong> og velg ny PC eller oppgradering.</li>
+        <li>Skriv <em>Passer Intel Core i9-14900K med MSI PRO Z790-P WIFI?</em> Kjøpsveilederen finner produktene du nevner, og reglene sjekker dem.</li>
+        <li>Skriv <em>Passer i7 4900 med hovedkortet mitt?</em> Produktet finnes ikke, og kjøpsveilederen sier det i stedet for å gjette.</li>
+        <li>Skriv <em>Jeg vil snakke med kundeservice</em> for å se oppsummeringen kundeservice ville fått.</li>
+      </ol>
+      <p>Du kan også endre handlevogna selv og sjekke på nytt. Andre spørsmål skrevet med egne ord trenger språkmodellen, som demoen ikke har.</p>
+    </section>
+
+    <section class="produkter" aria-labelledby="produkter-tittel">
+      <h2 id="produkter-tittel">Produkter</h2>
+      <ul class="produkt-liste" data-produkter></ul>
+    </section>
+  </main>
+
+  <script type="module" src="butikk.js"></script>
+</body>
+</html>

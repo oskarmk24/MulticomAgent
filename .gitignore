@@ -55,3 +55,6 @@ MAIN IS-219 Oppgave Multicom.md
 Tilbakemelding MulticomProsjekt.md
 rapport/kapittel-5-implementasjon.md
 .claude/launch.json
+
+# GitHub Pages demo, built by pages/bygg.sh
+_site/
