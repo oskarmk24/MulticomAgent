@@ -27,7 +27,7 @@ What this means for us, and what the code enforces:
 | ~10 000 products | `MAX_PRODUCTS_TOTAL = 10_000` counts every product already in the CSV. No run or flag goes past it. | Don't raise it without a new yes from Multicom. |
 | Once | Re-running skips saved products, so a stopped run can resume without fetching anything twice. | No second full scrape later, e.g. to refresh prices. Ask Multicom first. |
 | Don't overload | One request at a time, at least 1.5 s apart (longer if `robots.txt` sets a `Crawl-delay`). On 429/5xx or no answer it waits (the site's `Retry-After`, else 30 s, 60 s, 120 s) and retries 3 times. After 5 products fail in a row the run stops. | Don't lower the delay or run several scrapers at once. |
-| Project use only | `data_test.json` and the CSV are in `.gitignore`. | Don't share them or put them anywhere public. The saved pages in `tests/fixtures/` are real Multicom pages, so keep the repository private. |
+| Project use only | `data_test.json` and the CSV are in `.gitignore`. | Don't share them or put them anywhere public. The two saved pages in `tests/fixtures/` are public Multicom pages kept for the offline tests; the repository was made public for the examiner, so add no more Multicom data to it. |
 | Public information | Fetches public pages only, with no login or cookies. | Keep it that way. |
 
 Working rules:
@@ -113,4 +113,4 @@ the agent must tell the customer to check that point instead of guessing.
 | `build_ai_file.py` | Reads the raw spec table into normalised compatibility fields |
 | `export_produkter.py` | CSV → `data_test.json` in the agent's format |
 | `save_fixture.py` | Saves one real page for the offline tests (one request) |
-| `tests/` | Offline tests; `fixtures/` holds two saved Multicom pages (private repo only) |
+| `tests/` | Offline tests; `fixtures/` holds two saved public Multicom pages |

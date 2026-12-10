@@ -11,10 +11,13 @@ lead; the next hand-in needs an improved solution and a rewritten report.
   English; READMEs, PR texts and everything the customer sees in Norwegian bokmål.
 - Commits must use the GitHub noreply address `179851652+oskarmk24@users.noreply.github.com`: GitHub rejects pushes
   with the private address. Set it per clone: `git config user.email 179851652+oskarmk24@users.noreply.github.com`.
-- **Never commit** `data_test.json` (real Multicom data, see AGENTS.md), `MAIN IS-219 Oppgave Multicom.md` (the
-  report) or `Tilbakemelding MulticomProsjekt.md` (the feedback). All three are gitignored; the last two hold the
-  group's names and university addresses. Keep a copy of `data_test.json` outside the repo: it exists only locally.
-- The repo must stay private: `tools/multicom_scraper/tests/fixtures` holds saved multicom.no pages.
+- **Never commit** `data_test.json` (real Multicom data, see AGENTS.md), the report (`MAIN IS-219 Oppgave
+  Multicom.md`/`.pdf`, `UiA IS-219 Rapportmal*.pdf`) or `Tilbakemelding MulticomProsjekt.md` (the feedback). All are
+  gitignored; the report and the feedback hold the group's names and university addresses. Keep a copy of
+  `data_test.json` outside the repo: it exists only locally.
+- The repo is public since 2026-12-10, so the examiner can open it. The two saved multicom.no pages in
+  `tools/multicom_scraper/tests/fixtures` were left in on purpose (public pages, project use). Never add Multicom
+  data beyond them.
 - Do not run the scraper again without Multicom's approval.
 - Write helper scripts to the scratchpad with a file tool, not as Python heredocs in Bash: heredocs turned `\b` and
   `\n` in regexes and strings into control characters.

@@ -52,6 +52,7 @@ tools/multicom_scraper/*.csv
 # Course report and lecturer feedback: they hold the group's names and UiA addresses
 MAIN IS-219 Oppgave Multicom.pdf
 MAIN IS-219 Oppgave Multicom.md
+UiA IS-219 Rapportmal*.pdf
 Tilbakemelding MulticomProsjekt.md
 rapport/kapittel-5-implementasjon.md
 .claude/launch.json
